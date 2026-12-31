@@ -38,8 +38,8 @@ export function Save({ days, settings, connected }: Props) {
       const [folders, routines] = await Promise.all([hevy.folders(), hevy.routines()]);
       const folder = folders.find((f) => f.title === FOLDER)?.id ?? (await hevy.addFolder(FOLDER));
 
-      // Hevy puts a new routine first, so the last one goes in first.
-      for (const d of [...chosen].reverse()) {
+      // One after the other, because Hevy lists the routines of a folder in the order they were made.
+      for (const d of chosen) {
         const rests = routines.find((r) => r.id === d.routine)?.rests ?? {};
         const body = toBody(
           d,

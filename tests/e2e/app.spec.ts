@@ -298,10 +298,10 @@ test.describe("a connected account", () => {
     expect(folders).toEqual([{ id: 7, title: "Good Arm" }]);
     expect(routines.map((r) => [r.title, r.folder_id])).toEqual([
       ["Push", null],
-      ["Legs · good arm", 7],
       ["Push · good arm", 7],
+      ["Legs · good arm", 7],
     ]);
-    const push = routines[2]!;
+    const push = routines[1]!;
     expect(push.notes).toMatch(/^For the weeks with my left wrist in a cast, until \d+ \w+\.$/);
     expect(push.exercises[0]).toMatchObject({
       exercise_template_id: id("Bench Press (Dumbbell)"),

@@ -320,7 +320,7 @@ h3 small {
 }
 .line {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 16rem 12rem 15rem 0.75rem;
+  grid-template-columns: minmax(0, 1fr) 14rem 12rem 17.5rem 0.75rem;
   gap: var(--space-4);
   align-items: baseline;
   width: 100%;
