@@ -64,7 +64,7 @@ export function App() {
         <a className="logo" href="/">
           Good Arm
         </a>
-        <Account log={log} onLeave={() => void leave()} />
+        <Account log={log} onLeave={() => void leave().finally(() => setSettings(readSettings()))} />
       </header>
       <main>
         {log.waiting ? (

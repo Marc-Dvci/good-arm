@@ -410,6 +410,7 @@ test.describe("a connected account", () => {
     await page.getByLabel("What is out").selectOption("elbow");
     await page.getByRole("button", { name: "Disconnect" }).click();
     await expect(page.getByText("Example", { exact: true })).toBeVisible();
+    await expect.poll(() => sentence(page), "the page starts afresh").toContain("My left wrist is in a cast");
     expect(await page.evaluate(() => Object.keys(localStorage))).toEqual([]);
     const kept = await page.evaluate(
       () =>
