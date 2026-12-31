@@ -49,7 +49,7 @@ export function how(l: Planned, { side }: Out): string {
 
 /** Where the weight comes from. */
 export function source(l: Planned): string {
-  const seen = (b: Best) => `your weight of ${day(b.start)}`;
+  const seen = (b: Best) => `your last weight for it, ${day(b.start)}`;
   if (l.fate === "waits") return "";
   if (l.weight === "half") return "half of your usual weight";
   if (l.weight === "own" && l.seen) return seen(l.seen);

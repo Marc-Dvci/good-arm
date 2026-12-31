@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import table from "../../data/exercises.json";
 import { DAY, daysOf, lastWeeks, toWorkout, type Workout } from "../../src/core/log";
 import { fateOf, moveOf, type Zone } from "../../src/core/moves";
-import { count, MIRROR, plan, rewrite, sessionsUntil, waitingLifts, type Known } from "../../src/core/plan";
+import { count, MIRROR, options, plan, rewrite, sessionsUntil, waitingLifts, type Known } from "../../src/core/plan";
 import { exampleLog } from "../../src/example/log";
 import { id, lift, NOW, set, workout } from "./make";
 
@@ -78,6 +78,51 @@ describe("one workout, for one arm", () => {
     expect(choose("stays")).toMatchObject({ fate: "stays", sets: w.lifts[0]!.sets });
     expect(choose("good")).toMatchObject({ fate: "good", weight: "half", sets: [{ kg: 40 }, {}, {}] });
     expect(choose("waits")).toMatchObject({ fate: "waits" });
+  });
+});
+
+describe("the lifter's own stand-in", () => {
+  const w = workout(1, "Push", lift("Bench Press (Barbell)"), lift("Bench Press - Wide Grip (Barbell)"));
+  const use = (title: string) =>
+    rewrite(w, { zone: "hand", choices: { [id("Bench Press (Barbell)")]: `use ${id(title)}` } }, known());
+  it("takes the place of the first one, and the next lift gets another", () => {
+    expect(use("Chest Press (Machine)").map((p) => p.title)).toEqual([
+      "Chest Press (Machine)",
+      "Bench Press (Dumbbell)",
+    ]);
+  });
+  it("is offered only when one arm can do it", () => {
+    for (const zone of ["hand", "elbow", "shoulder"] as const)
+      for (const one of options("squat", zone)) expect(fateOf(moveOf(one, "").use, zone)).not.toBe("swap");
+    expect(options("press", "hand")).toContain(id("Chest Press (Machine)"));
+  });
+});
+
+describe("the weeks with one arm", () => {
+  const ours = (ago: number, ...lifts: ReturnType<typeof lift>[]) => workout(ago, "Pull · good arm", ...lifts);
+  it("give the weights from then on, never halved again", () => {
+    const usual = workout(20, "Pull", lift("Lat Pulldown (Cable)", 3, 65), lift("Pull Up", 3, null, 8));
+    const done = ours(2, lift("Lat Pulldown (Cable)", 3, 35, 9), lift("Single Arm Lat Pulldown", 3, 30, 11));
+    const [pulldown, pullUp] = rewrite(usual, { zone: "hand" }, known(done, usual));
+    expect(pulldown).toMatchObject({
+      fate: "good",
+      weight: "own",
+      seen: { kg: 35 },
+      sets: [{ kg: 35, reps: 9 }, {}, {}],
+    });
+    expect(pullUp).toMatchObject({
+      title: "Single Arm Lat Pulldown",
+      weight: "own",
+      sets: [{ kg: 30, reps: 11 }, {}, {}],
+    });
+  });
+  it("don't halve a machine twice when it stands in for a barbell lift", () => {
+    const usual = workout(20, "Push", lift("Bench Press (Barbell)", 3, 80));
+    const done = workout(2, "Push · good arm", lift("Chest Press (Machine)", 3, 40, 10));
+    expect(rewrite(usual, { zone: "hand" }, known(done, usual))[0]).toMatchObject({
+      title: "Chest Press (Machine)",
+      sets: [{ kg: 40 }, {}, {}],
+    });
   });
 });
 

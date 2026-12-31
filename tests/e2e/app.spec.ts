@@ -81,7 +81,7 @@ test.describe("the example", () => {
   test("says where each weight comes from", async ({ page }) => {
     await page.goto("/");
     await expect(row(page, "Dumbbell Row")).toContainText("4 × 10, 30\u00a0kg");
-    await expect(row(page, "Dumbbell Row")).toContainText("your weight of ");
+    await expect(row(page, "Dumbbell Row")).toContainText("your last weight for it, ");
     await expect(row(page, "Lat Pulldown (Cable)")).toContainText("3 × 10, 32.5\u00a0kg");
     await expect(row(page, "Lat Pulldown (Cable)")).toContainText("half of your usual weight");
     await expect(row(page, "Shoulder Press (Dumbbell)")).toContainText("not in your log yet, start light");
@@ -99,6 +99,18 @@ test.describe("the example", () => {
     await expect(h1(page)).toHaveText(/^\d+ of your \d+ weekly sets go on\.$/);
     await row(page, "Bench Press (Barbell)").getByRole("button", { name: "Use a stand-in" }).click();
     await expect(h1(page)).toHaveText(/^All/);
+  });
+
+  test("offers another stand-in for a gym without the first", async ({ page }) => {
+    await page.goto("/");
+    const bench = page.locator(".row", { has: page.locator("s", { hasText: /^Bench Press$/ }) });
+    await bench.getByRole("button").first().click();
+    await bench.getByRole("button", { name: "Chest Press (Machine)", exact: true }).click();
+    await expect(bench.locator(".name b")).toHaveText("Chest Press (Machine)");
+    await expect(bench.getByRole("button", { name: "Bench Press (Dumbbell)" })).toBeVisible();
+    await expect(h1(page)).toHaveText(/^All/);
+    await bench.getByRole("button", { name: "Use a stand-in" }).click();
+    await expect(bench.locator(".name b")).toHaveText("Bench Press (Dumbbell)");
   });
 
   test("prints as a list, without buttons", async ({ page }) => {
@@ -270,6 +282,13 @@ test.describe("a connected account", () => {
     const { routines, folders, writes } = await connect(page);
     await page.getByRole("button", { name: "Save in Hevy" }).click();
     await expect(page.locator(".preview")).toContainText("Push · good arm");
+    await expect(page.locator(".preview q")).toHaveText(
+      /^For the weeks with my left wrist in a cast, until \d+ \w+\.$/,
+    );
+    await page.getByText("Read the notes on the exercises").click();
+    await expect(page.locator(".preview details li").first()).toHaveText(
+      "Bench Press (Dumbbell) Push Right arm only. Stands in for Bench Press (Barbell). Start light.",
+    );
     expect(writes).toEqual([]);
     await page.getByRole("button", { name: "Save 2 routines" }).click();
     await expect(page.getByRole("status")).toContainText("Saved. 2 routines are in Hevy, in the folder Good Arm.");

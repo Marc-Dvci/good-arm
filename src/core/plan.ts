@@ -1,4 +1,4 @@
-import { DAY, latestBest, working, type Best, type DayOf, type Weeks, type Workout, type WorkSet } from "./log";
+import { DAY, isOurs, latestBest, working, type Best, type DayOf, type Weeks, type Workout, type WorkSet } from "./log";
 import {
   fateOf,
   moveOf,
@@ -12,8 +12,8 @@ import {
   type Zone,
 } from "./moves";
 
-/** What the lifter decided for an exercise, instead of the table. */
-export type Choice = "stays" | "good" | "waits";
+/** What the lifter decided for an exercise, instead of the table: one of the answers, or the stand-in they want. */
+export type Choice = "stays" | "good" | "waits" | `use ${string}`;
 export interface Injury {
   zone: Zone;
   choices?: Record<string, Choice>;
@@ -71,23 +71,39 @@ export const MIRROR: Record<Zone, Family[]> = {
 export const SESSIONS = 3;
 const ADDED: WorkSet[] = Array.from({ length: 3 }, () => ({ type: "normal", kg: null, reps: 10 }));
 
+/** The latest weight with one arm, once the new routines are in use. It is never halved again. */
+const oneArm = (id: string, history: Workout[]): Best | undefined =>
+  latestBest(
+    history.filter((w) => isOurs(w.title)),
+    id,
+  );
+
 const half = (kg: number, step: number): number => Math.max(step, Math.floor(kg / 2 / step + 1e-9) * step);
 
-/** The weight of an exercise from the lifter's own log, for one arm. */
+/** The weight of an exercise from the lifter's own log, for one arm: from a workout done with one arm, or else from a usual one. */
 function own(id: string, { history, step }: Known): { kg: number; seen: Best } | undefined {
+  const since = oneArm(id, history);
+  if (since) return { kg: since.kg, seen: since };
   const seen = latestBest(history, id);
   return seen && { kg: moveOf(id, titleOf(id)).use === "split" ? half(seen.kg, step) : seen.kg, seen };
 }
 
+/** The exercises that can stand in for a family with this injury. */
+export const options = (family: Family, zone: Zone): string[] =>
+  standIns(family).filter((id) => fateOf(moveOf(id, titleOf(id)).use, zone) !== "swap");
+
 /** The first exercise of a family that is still free, those the lifter has done before first. */
 function pick(family: Family, taken: Set<string>, zone: Zone, known: Known): string | undefined {
-  const free = standIns(family).filter((id) => !taken.has(id) && fateOf(moveOf(id, titleOf(id)).use, zone) !== "swap");
+  const free = options(family, zone).filter((id) => !taken.has(id));
   const done = new Set(known.history.flatMap((w) => w.lifts.map((l) => l.id)));
   return free.find((id) => done.has(id)) ?? free[0];
 }
 
 const armFor = (use: Use): Planned["arm"] => (use === "hold" ? "holds" : "works");
-const fateFor = (move: Move, choice: Choice | undefined, zone: Zone): Fate => choice ?? fateOf(move.use, zone);
+const wanted = (choice: Choice | undefined): string | undefined =>
+  choice?.startsWith("use ") ? choice.slice(4) : undefined;
+const fateFor = (move: Move, choice: Choice | undefined, zone: Zone): Fate =>
+  choice === "stays" || choice === "good" || choice === "waits" ? choice : choice ? "swap" : fateOf(move.use, zone);
 
 /** One workout, rewritten for one arm. */
 export function rewrite(workout: Workout, { zone, choices = {} }: Injury, known: Known): Planned[] {
@@ -109,12 +125,18 @@ export function rewrite(workout: Workout, { zone, choices = {} }: Injury, known:
     const fate = fateFor(move, choices[lift.id], zone);
     if (fate === "stays") return as("stays", loaded ? "same" : "none", lift.sets, "free");
     if (fate === "waits") return as("waits", "none", lift.sets, "free");
+    const since = fate === "good" ? oneArm(lift.id, known.history) : undefined;
+    if (since && loaded) {
+      const sets = working(lift.sets).map((s) => ({ ...s, kg: since.kg, reps: since.reps || s.reps }));
+      return { ...as("good", "own", sets, armFor(move.use)), seen: since };
+    }
     if (fate === "good") {
       const shared = move.use === "split" || move.use === "both";
       const sets = shared ? lift.sets.map((s) => ({ ...s, kg: s.kg ? half(s.kg, known.step) : s.kg })) : lift.sets;
       return as("good", !loaded ? "none" : shared ? "half" : "same", sets, armFor(move.use));
     }
-    const id = pick(move.family, taken, zone, known);
+    const asked = wanted(choices[lift.id]);
+    const id = asked && !taken.has(asked) ? asked : pick(move.family, taken, zone, known);
     if (!id) return as("waits", "none", lift.sets, "free");
     taken.add(id);
     const stand = moveOf(id, titleOf(id));

@@ -118,7 +118,10 @@ export function App() {
                 {made.waiting.length > 0 && (
                   <section aria-labelledby="waiting-title">
                     <h2 id="waiting-title">Waiting for both arms</h2>
-                    <p className="lead">The weights you left them at, for the day your {ZONES[zone]} is back.</p>
+                    <p className="lead">
+                      These have a stand-in or a rest for now. Here are the weights you left them at, for the day your{" "}
+                      {ZONES[zone]} is back.
+                    </p>
                     <ul className="waiting">
                       {made.waiting.map((w) => (
                         <li key={w.id}>

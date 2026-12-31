@@ -21,8 +21,15 @@ interface Props {
 export function Save({ days, settings, connected }: Props) {
   const [state, setState] = useState<State>({ at: "idle" });
   // Someone who names every workout differently has many days. The most frequent ones come first.
-  const [out, setOut] = useState(() => days.slice(MOST).map((d) => d.key));
+  const [unticked, setOut] = useState<string[]>();
+  const out = unticked ?? days.slice(MOST).map((d) => d.key);
   const chosen = days.filter((d) => !out.includes(d.key));
+  const about = `For the weeks with my ${settings.side} ${ZONES[settings.zone]} in a ${holds(settings.zone)}, until ${day(time(settings.until))}.`;
+  const notes = chosen.flatMap((d) =>
+    d.lifts
+      .filter((l) => l.fate !== "waits")
+      .map((l) => ({ day: d.title, title: l.title, note: noteFor(l, settings) })),
+  );
 
   const save = async () => {
     setState({ at: "saving" });
@@ -30,14 +37,14 @@ export function Save({ days, settings, connected }: Props) {
     try {
       const [folders, routines] = await Promise.all([hevy.folders(), hevy.routines()]);
       const folder = folders.find((f) => f.title === FOLDER)?.id ?? (await hevy.addFolder(FOLDER));
-      const notes = `For the weeks with my ${settings.side} ${ZONES[settings.zone]} in a ${holds(settings.zone)}, until ${day(time(settings.until))}.`;
+
       // Hevy puts a new routine first, so the last one goes in first.
       for (const d of [...chosen].reverse()) {
         const rests = routines.find((r) => r.id === d.routine)?.rests ?? {};
         const body = toBody(
           d,
           (l) => noteFor(l, settings),
-          notes,
+          about,
           (l) => rests[l.source ?? ""] ?? null,
         );
         const old = routines.find((r) => r.title === routineTitle(d) && r.folder_id === folder);
@@ -89,8 +96,8 @@ export function Save({ days, settings, connected }: Props) {
   return (
     <div className="preview">
       <p>
-        Hevy gets a folder named {FOLDER} with these routines. Every exercise that changes carries a note, and your own
-        routines stay as they are.
+        Hevy gets a folder named {FOLDER} with these routines. Your own routines stay as they are. Each of the new ones
+        says: <q>{about}</q>
       </p>
       <ul>
         {days.map((d) => (
@@ -107,6 +114,18 @@ export function Save({ days, settings, connected }: Props) {
           </li>
         ))}
       </ul>
+      <details>
+        <summary>Read the notes on the exercises</summary>
+        <ul>
+          {notes
+            .filter((n) => n.note)
+            .map((n, i) => (
+              <li key={i}>
+                <b>{n.title}</b> <small>{n.day}</small> {n.note}
+              </li>
+            ))}
+        </ul>
+      </details>
       <div className="actions">
         <button className="main" disabled={state.at === "saving" || chosen.length === 0} onClick={() => void save()}>
           {state.at === "saving" ? "Saving…" : `Save ${many(chosen.length, "routine")}`}

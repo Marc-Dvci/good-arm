@@ -44,7 +44,7 @@ const ORDER: Fate[] = ["stays", "good", "swap", "waits"];
 export function Tallies({ count, side }: { count: Count; side: string }) {
   const groups = [
     ...ORDER.map((f) => ({ key: f, n: count[f], label: LABELS[f] })),
-    { key: "mirror", n: count.mirror, label: `mirror sets, for the ${side} arm` },
+    { key: "mirror", n: count.mirror, label: `mirror sets, for the strength of the ${side} arm` },
   ].filter((g) => g.n > 0);
   return (
     <ul className="tallies" aria-label="Your sets in an average week">

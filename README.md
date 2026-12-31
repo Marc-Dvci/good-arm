@@ -15,7 +15,7 @@ and so is the other arm, which can do more for the one in the cast than you woul
 those who rested lost 21.6% of the strength in that wrist. Those who trained the free hand lost 2.4%.
 
 Say which arm is out, and until when. Good Arm goes through your last four weeks in Hevy and rewrites every workout: what stays, what the good arm does alone, and what stands in for the lifts that need two
-hands, with weights from your own log. One press saves the new routines to Hevy, in a folder of their own.
+hands, with weights from your own log. You read the new routines, press Save, and they are in Hevy, in a folder of their own.
 
 ![The plan ready to save: a folder named Good Arm with three routines, and each exercise with what one arm does, the sets and where the weight comes from](docs/images/save.png)
 
@@ -37,8 +37,9 @@ without an account.
 2. The plan starts from the last four weeks of normal training, up to your latest usual workout. Weeks of rest after the injury don't count ([`src/core/log.ts`](src/core/log.ts)).
 3. A table says what each of Hevy's 452 built-in exercises asks of the arms: nothing, a weight for each arm, one stack for both, two working hands ([`data/exercises.json`](data/exercises.json)). With the injury, that
    gives the answer. Exercises that you made yourself are sorted by equipment and muscle, and marked as a guess that you can change.
-4. A stand-in trains the same muscles, isn't in that workout yet, and is one you have done before if there is one. Its weight and reps come from the last time you did it. If your log has none, the weight stays empty.
-5. Mirror sets train the muscles that rest in the cast, on the other side, three times a week as in the studies. Good Arm marks the ones you already do and adds the rest.
+4. A stand-in trains the same muscles, isn't in that workout yet, and is one you have done before if there is one. Its weight and reps come from the last time you did it. If your log has none, the weight stays empty. Another
+   stand-in is one press away, and once you train with one arm, those weights take over.
+5. Mirror sets train the muscles that rest in the cast, on the other side, about three times a week as in the studies. Good Arm marks the ones you already do and adds the rest.
 6. You read the plan, choose the days and press Save. A later change updates the same routines.
 
 | Hevy API | What it does here |
@@ -71,9 +72,9 @@ npm start              # http://localhost:8787
 
 | Kind | Tests | What they cover |
 |---|---|---|
-| Unit | 67 | The table, the four weeks, the plan for one arm, the mirror sets, the weights, the routine for Hevy, the words. For any workout and any injury, nothing is asked of the arm that is out |
+| Unit | 71 | The table, the four weeks, the plan for one arm, the mirror sets, the weights, the routine for Hevy, the words. For any workout and any injury, nothing is asked of the arm that is out |
 | Integration | 24 | Sign-in, the encrypted session, the short list of Hevy calls the server passes on |
-| Browser | 24 | The built page at five sizes, saving and saving again, Hevy's limit of four routines, a ten-year history, axe-core accessibility rules |
+| Browser | 25 | The built page at five sizes, saving and saving again, Hevy's limit of four routines, a ten-year history, axe-core accessibility rules |
 
 `npm test` runs the first two in a new random order, with the coverage of `src/core`. `npm run test:e2e` runs the third.
 

@@ -19,15 +19,16 @@ export function Why({ settings }: { settings: Settings }) {
       <div className="two">
         <div>
           <p>
-            Train one arm, and the other gets stronger too, without moving. In a {holds(settings.zone)}, that keeps
-            strength that would be lost. In the studies the free arm trained three times a week, often by lowering a
-            weight slowly. Only the muscles that it trained were spared on the other side, so Good Arm picks the ones
-            that rest in your {holds(settings.zone)} and marks their sets <em className="mirror">mirror</em>.
+            When one arm trains, the other gains some strength too, even though it doesn't move. In a{" "}
+            {holds(settings.zone)}, that makes up for strength that would be lost. In the studies the free arm trained
+            three times a week, often by lowering a weight slowly. In the first of them, only the muscles that were
+            trained were spared on the other side. So Good Arm looks for the ones that rest in your{" "}
+            {holds(settings.zone)}, and marks their sets <em className="mirror">mirror</em>.
           </p>
           <p>
-            It has been tried on real fractures. Of 39 women with a broken wrist, those who trained the other hand had a
-            stronger grip in the broken one at 12 weeks, 17&nbsp;kg against 12. By 26 weeks both groups were level.{" "}
-            <a href="/method.html">The studies, and how the plan is made</a>
+            Another study tried it on real fractures. Of 39 women with a broken wrist, those who trained the other hand
+            had a stronger grip in the broken one at 12 weeks, 17&nbsp;kg against 12. By 26 weeks both groups were
+            level. <a href="/method.html">The studies, and how the plan is made</a>
           </p>
         </div>
         <figure>

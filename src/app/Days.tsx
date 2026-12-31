@@ -1,6 +1,6 @@
 import { useState } from "react";
-import { fateOf, moveOf, other, type Template, type Zone } from "../core/moves";
-import type { Choice, Planned, PlannedDay } from "../core/plan";
+import { fateOf, moveOf, other, titleOf, type Template, type Zone } from "../core/moves";
+import { options, type Choice, type Planned, type PlannedDay } from "../core/plan";
 import type { Settings } from "./settings";
 import { dose, how, many, noteFor, plain, source, type Unit } from "./words";
 
@@ -85,6 +85,10 @@ function Detail({ lift: l, settings, custom, onChoose }: Pick<RowProps, "lift" |
   const note = noteFor(l, settings);
   const arm = other(settings.side) === "left" ? "Left" : "Right";
   const id = l.source;
+  const others =
+    id && l.fate === "swap"
+      ? options(moveOf(id, l.instead ?? l.title, custom).family, settings.zone).filter((o) => o !== l.id)
+      : [];
   return (
     <div className="detail">
       {note && (
@@ -92,9 +96,23 @@ function Detail({ lift: l, settings, custom, onChoose }: Pick<RowProps, "lift" |
           Hevy shows this note on the exercise: <q>{note}</q>
         </p>
       )}
+      {id && others.length > 0 && (
+        <div className="actions">
+          <span className="quiet">Another stand-in:</span>
+          {others.map((o) => (
+            <button key={o} className="link" onClick={() => onChoose(id, `use ${o}`)}>
+              {titleOf(o)}
+            </button>
+          ))}
+        </div>
+      )}
       {id ? (
         <div className="actions">
-          <button className="soft" aria-pressed={!settings.choices[id]} onClick={() => onChoose(id, undefined)}>
+          <button
+            className="soft"
+            aria-pressed={!settings.choices[id] || settings.choices[id].startsWith("use ")}
+            onClick={() => onChoose(id, undefined)}
+          >
             {proposal(id, l, settings.zone, custom)}
           </button>
           {CHOICES.filter(
@@ -112,8 +130,8 @@ function Detail({ lift: l, settings, custom, onChoose }: Pick<RowProps, "lift" |
         </div>
       ) : (
         <p className="quiet">
-          Added so that the muscles in the {settings.zone === "shoulder" ? "sling" : "cast"} are trained three times a
-          week on the other side.
+          Added so that the muscles in the {settings.zone === "shoulder" ? "sling" : "cast"} are trained about three
+          times a week on the other side.
         </p>
       )}
     </div>
