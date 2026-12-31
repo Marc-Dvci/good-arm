@@ -1,5 +1,5 @@
 import AxeBuilder from "@axe-core/playwright";
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page, type Route } from "@playwright/test";
 import table from "../../data/exercises.json" with { type: "json" };
 
 const SIZES = [
@@ -182,6 +182,8 @@ test.describe("a connected account", () => {
     limit?: number;
     failAfter?: number;
     pages?: number;
+    /** Answers a call to Hevy in place of the usual answers, when it returns true. */
+    before?: (route: Route) => boolean;
   }
 
   async function connect(page: Page, over: Over = {}) {
@@ -209,6 +211,7 @@ test.describe("a connected account", () => {
     );
     await page.route("**/auth/logout", (r) => ((connected = false), r.fulfill({ json: { connected } })));
     await page.route("**/api/hevy/**", (r) => {
+      if (over.before?.(r)) return;
       const url = new URL(r.request().url());
       const method = r.request().method();
       const path = url.pathname.split("/hevy/")[1]!;
@@ -369,6 +372,25 @@ test.describe("a connected account", () => {
     await expect(page.locator(".day")).toHaveCount(1);
     await expect(page.getByRole("button", { name: "Try again" })).toBeVisible();
   });
+
+  for (const [what, fail] of [
+    [
+      "is cut off on the way",
+      (r: Route) => r.fulfill({ status: 200, contentType: "application/json", body: '{"page":2,"wor' }),
+    ],
+    ["never arrives", (r: Route) => r.abort("connectionreset")],
+  ] as const)
+    test(`asks again when an answer ${what}`, async ({ page }) => {
+      let failed = 0;
+      await connect(page, {
+        pages: 3,
+        before: (r) => (r.request().url().includes("workouts?page=2") && failed++ === 0 ? (void fail(r), true) : false),
+      });
+      await expect(row(page, "My chest thing")).toContainText("my guess");
+      await expect.poll(() => page.evaluate(() => localStorage.getItem("good-arm.who"))).toBe("ana");
+      await expect(page.getByRole("alert")).toHaveCount(0);
+      expect(failed).toBe(2);
+    });
 
   test("reads ten years of training, shows the week at once, and keeps it for the next visit", async ({ page }) => {
     const { asked } = await connect(page, { pages: 156 });

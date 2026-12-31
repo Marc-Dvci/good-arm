@@ -74,7 +74,7 @@ npm start              # http://localhost:8787
 |---|---|---|
 | Unit | 71 | The table, the four weeks, the plan for one arm, the mirror sets, the weights, the routine for Hevy, the words. For any workout and any injury, nothing is asked of the arm that is out |
 | Integration | 24 | Sign-in, the encrypted session, the short list of Hevy calls the server passes on |
-| Browser | 25 | The built page at five sizes, saving and saving again, Hevy's limit of four routines, a ten-year history, axe-core accessibility rules |
+| Browser | 27 | The built page at five sizes, saving and saving again, answers lost on the way, Hevy's limit of four routines, a ten-year history, axe-core accessibility rules |
 
 `npm test` runs the first two in a new random order, with the coverage of `src/core`. `npm run test:e2e` runs the third.
 
