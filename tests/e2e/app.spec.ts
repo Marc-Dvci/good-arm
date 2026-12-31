@@ -310,6 +310,14 @@ test.describe("a connected account", () => {
     expect(routines.map((r) => r.title)).toEqual(["Push", "Push · good arm"]);
   });
 
+  test("ticks the six most frequent days when there are many", async ({ page }) => {
+    const many = Array.from({ length: 9 }, (_, i) => workout(1 + 2 * i, `Day ${i + 1}`, LEGS));
+    await connect(page, { workouts: many });
+    await page.getByRole("button", { name: "Save in Hevy" }).click();
+    await expect(page.getByRole("button", { name: "Save 6 routines" })).toBeVisible();
+    await expect(page.getByLabel("Day 9 · good arm")).not.toBeChecked();
+  });
+
   test("explains Hevy's limit of four routines, and keeps count of what was saved", async ({ page }) => {
     await connect(page, { limit: 2 });
     await page.getByRole("button", { name: "Save in Hevy" }).click();

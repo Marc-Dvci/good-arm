@@ -8,6 +8,9 @@ import { time } from "./settings";
 
 type State = { at: "idle" | "preview" | "saving" } | { at: "done" } | { at: "failed"; saved: number; full: boolean };
 
+/** Days that are ticked from the start. */
+const MOST = 6;
+
 interface Props {
   days: PlannedDay[];
   settings: Settings;
@@ -17,7 +20,8 @@ interface Props {
 /** The new routines, shown first, then saved in a folder of their own. */
 export function Save({ days, settings, connected }: Props) {
   const [state, setState] = useState<State>({ at: "idle" });
-  const [out, setOut] = useState<string[]>([]);
+  // Someone who names every workout differently has many days. The most frequent ones come first.
+  const [out, setOut] = useState(() => days.slice(MOST).map((d) => d.key));
   const chosen = days.filter((d) => !out.includes(d.key));
 
   const save = async () => {
