@@ -1,0 +1,185 @@
+import * as fc from "fast-check";
+import { describe, expect, it } from "vitest";
+import table from "../../data/exercises.json";
+import { DAY, daysOf, lastWeeks, toWorkout, type Workout } from "../../src/core/log";
+import { fateOf, moveOf, type Zone } from "../../src/core/moves";
+import { count, MIRROR, plan, rewrite, sessionsUntil, waitingLifts, type Known } from "../../src/core/plan";
+import { exampleLog } from "../../src/example/log";
+import { id, lift, NOW, set, workout } from "./make";
+
+const known = (...history: Workout[]): Known => ({ history, step: 2.5 });
+const one = (w: Workout, zone: Zone = "hand", k = known()) => rewrite(w, { zone }, k);
+
+describe("one workout, for one arm", () => {
+  it("leaves legs and trunk as they are, warm-ups included", () => {
+    const leg = { ...lift("Leg Extension (Machine)"), sets: [set(20, 12, { type: "warmup" }), set(60, 10)] };
+    expect(one(workout(1, "Legs", leg))).toMatchObject([
+      { fate: "stays", weight: "same", arm: "free", sets: leg.sets },
+    ]);
+  });
+  it("keeps the weight of a dumbbell, and halves one that both arms shared, down to the plate", () => {
+    const w = workout(1, "Pull", lift("Bicep Curl (Dumbbell)", 3, 14), lift("Lat Pulldown (Cable)", 3, 65));
+    const [curl, pulldown] = one(w);
+    expect(curl).toMatchObject({ fate: "good", weight: "same", sets: [{ kg: 14 }, { kg: 14 }, { kg: 14 }] });
+    expect(pulldown).toMatchObject({ fate: "good", weight: "half", sets: [{ kg: 32.5 }, { kg: 32.5 }, { kg: 32.5 }] });
+    const light = one(workout(1, "Pull", lift("Lat Pulldown (Cable)", 1, 3)))[0]!;
+    expect(light.sets[0]!.kg).toBe(2.5);
+  });
+  it("puts one dumbbell in the good hand for the legs", () => {
+    expect(one(workout(1, "Legs", lift("Lunge (Dumbbell)")))[0]).toMatchObject({ fate: "good", arm: "holds" });
+  });
+  it("replaces a barbell lift with one the lifter has done, at the weight and reps in their log", () => {
+    const old = workout(60, "Push", lift("Iso-Lateral Chest Press (Machine)", 3, 35, 9));
+    const [bench] = one(workout(1, "Push", lift("Bench Press (Barbell)", 4, 80, 5)), "hand", known(old));
+    expect(bench).toMatchObject({
+      title: "Iso-Lateral Chest Press (Machine)",
+      instead: "Bench Press (Barbell)",
+      fate: "swap",
+      weight: "own",
+      seen: { kg: 35, start: old.start },
+    });
+    expect(bench!.sets).toEqual(Array.from({ length: 4 }, () => set(35, 9)));
+  });
+  it("halves the logged weight of a stand-in that both arms used to share", () => {
+    const old = workout(60, "Push", lift("Chest Press (Machine)", 3, 70, 9));
+    const [bench] = one(workout(1, "Push", lift("Bench Press (Barbell)")), "hand", known(old));
+    expect(bench).toMatchObject({ title: "Chest Press (Machine)", weight: "own", sets: [{ kg: 35 }, {}, {}] });
+  });
+  it("never makes up a weight: without one in the log it stays empty", () => {
+    const [bench] = one(workout(1, "Push", lift("Bench Press (Barbell)", 3, 80, 5)));
+    expect(bench).toMatchObject({ title: "Bench Press (Dumbbell)", weight: "open" });
+    expect(bench!.sets).toEqual(Array.from({ length: 3 }, () => set(null, 5)));
+  });
+  it("gives two barbell lifts two different stand-ins, and none that the workout has already", () => {
+    const w = workout(
+      1,
+      "Push",
+      lift("Bench Press (Barbell)"),
+      lift("Bench Press (Dumbbell)"),
+      lift("Push Up"),
+      lift("Bench Press - Wide Grip (Barbell)"),
+    );
+    const titles = one(w).map((p) => p.title);
+    expect(new Set(titles).size).toBe(4);
+  });
+  it("knows that a leg press needs no arm", () => {
+    expect(one(workout(1, "Legs", lift("Squat (Barbell)")))[0]).toMatchObject({
+      title: "Leg Press (Machine)",
+      arm: "free",
+    });
+  });
+  it("lets a lift wait when nothing can stand in for it", () => {
+    expect(one(workout(1, "Rest", lift("Yoga", 1, null)))[0]).toMatchObject({ fate: "waits", title: "Yoga" });
+  });
+  it("follows the lifter's own choice over the table", () => {
+    const w = workout(1, "Push", lift("Bench Press (Barbell)", 3, 80));
+    const choose = (choice: "stays" | "good" | "waits") =>
+      rewrite(w, { zone: "hand", choices: { [id("Bench Press (Barbell)")]: choice } }, known())[0];
+    expect(choose("stays")).toMatchObject({ fate: "stays", sets: w.lifts[0]!.sets });
+    expect(choose("good")).toMatchObject({ fate: "good", weight: "half", sets: [{ kg: 40 }, {}, {}] });
+    expect(choose("waits")).toMatchObject({ fate: "waits" });
+  });
+});
+
+describe("the sets for the arm in the cast", () => {
+  const legs = (ago: number) => workout(ago, "Legs", lift("Leg Extension (Machine)"));
+  const arms = (ago: number) => workout(ago, "Arms", lift("Bicep Curl (Dumbbell)"), lift("Triceps Rope Pushdown"));
+  const make = (log: Workout[], zone: Zone) => {
+    const weeks = lastWeeks(log, NOW);
+    const k = known(...log);
+    const days = plan(daysOf(weeks), weeks.weeks, { zone }, k);
+    return { days, tally: count(weeks, days, { zone }, k) };
+  };
+  const everyWeek = (day: (ago: number) => Workout, first: number) => [0, 1, 2, 3].map((w) => day(first + 7 * w));
+
+  it("are the ones already there, when they train the muscles that rest", () => {
+    const { days } = make([...everyWeek(arms, 1), ...everyWeek(arms, 3), ...everyWeek(arms, 5)], "elbow");
+    expect(days[0]!.lifts.map((l) => [l.mirror, l.added])).toEqual([
+      [true, false],
+      [true, false],
+    ]);
+  });
+  it("are added until each muscle gets three sessions a week, and no more", () => {
+    const five = [1, 2, 3, 4, 5].flatMap((d) => everyWeek((ago) => ({ ...legs(ago), title: `Day ${d}` }), d));
+    const { days, tally } = make(five, "hand");
+    const added = days.map((d) => d.lifts.filter((l) => l.added).length);
+    expect(added.reduce((a, b) => a + b, 0)).toBe(6);
+    expect(added.filter((n) => n === 2)).toHaveLength(3);
+    expect(tally.mirror).toBe(18);
+  });
+  it("train the elbow on both sides in a cast above it, and in a sling", () => {
+    for (const zone of ["elbow", "shoulder"] as const) {
+      const { days } = make(everyWeek(legs, 1), zone);
+      expect(days[0]!.lifts.filter((l) => l.mirror).map((l) => l.title)).toHaveLength(2);
+      expect(MIRROR[zone]).toEqual(expect.arrayContaining(["curl", "triceps"]));
+    }
+  });
+  it("take their weight from the log too", () => {
+    const curls = workout(40, "Old", lift("Seated Palms Up Wrist Curl", 3, 12, 15));
+    const { days } = make([...everyWeek(legs, 1), curls], "hand");
+    const added = days[0]!.lifts.find((l) => l.title === "Seated Palms Up Wrist Curl");
+    expect(added).toMatchObject({ added: true, weight: "own", sets: [{ kg: 12, reps: 10 }, {}, {}] });
+  });
+});
+
+describe("the count of a week", () => {
+  const log = exampleLog(NOW).map(toWorkout);
+  const weeks = lastWeeks(log, NOW);
+  it.each(["hand", "elbow", "shoulder"] as const)("adds up for the example with a %s out", (zone) => {
+    const days = plan(daysOf(weeks), weeks.weeks, { zone }, known(...log));
+    const c = count(weeks, days, { zone }, known(...log));
+    expect(c.stays + c.good + c.swap + c.waits).toBe(c.total);
+    expect(c.total).toBe(Math.round(weeks.workouts.flatMap((w) => w.lifts.flatMap((l) => l.sets)).length / 4));
+    expect(c.stays).toBeGreaterThan(5);
+  });
+  it("has fewer sets that stay with a shoulder out than with a wrist", () => {
+    const stays = (zone: Zone) => count(weeks, [], { zone }, known(...log)).stays;
+    expect(stays("shoulder")).toBeLessThan(stays("hand"));
+  });
+  it("leaves cardio out", () => {
+    const w = [workout(1, "Run", lift("Running", 1, null), lift("Crunch", 3, null))];
+    expect(count({ workouts: w, weeks: 1 }, [], { zone: "hand" }, known()).total).toBe(3);
+  });
+});
+
+describe("the lifts that wait", () => {
+  it("are the ones for two arms, with the weight to come back to, the heaviest first", () => {
+    const w = [
+      workout(2, "Push", lift("Bench Press (Barbell)", 3, 80, 5), lift("Pull Up", 3, null), lift("Plank", 1, null)),
+      workout(9, "Legs", lift("Squat (Barbell)", 3, 120, 5), lift("Leg Press (Machine)", 3, 200)),
+      workout(16, "Push", lift("Bench Press (Barbell)", 3, 90, 2)),
+    ];
+    const list = waitingLifts({ workouts: w, weeks: 4 }, { zone: "hand" }, known(...w));
+    expect(list.map((l) => [l.title, l.kg, l.reps])).toEqual([
+      ["Squat (Barbell)", 120, 5],
+      ["Bench Press (Barbell)", 80, 5],
+    ]);
+  });
+  it("come back after a number of workouts at the usual pace", () => {
+    const w = Array.from({ length: 12 }, (_, i) => workout(1 + 2 * i, "Any"));
+    expect(sessionsUntil({ workouts: w, weeks: 4 }, NOW + 28 * DAY, NOW)).toBe(12);
+    expect(sessionsUntil({ workouts: w, weeks: 4 }, NOW - DAY, NOW)).toBe(0);
+  });
+});
+
+describe("any workout, for any injury", () => {
+  const ids = Object.keys(table.moves);
+  const lifts = fc.uniqueArray(fc.constantFrom(...ids), { minLength: 1, maxLength: 9 });
+  it("never asks anything of the arm that is out, never repeats an exercise, and never adds weight", () => {
+    fc.assert(
+      fc.property(lifts, fc.constantFrom<Zone>("hand", "elbow", "shoulder"), (chosen, zone) => {
+        const w: Workout = {
+          ...workout(1, "Any"),
+          lifts: chosen.map((x) => ({ id: x, title: moveOf(x, "").title, superset: null, sets: [set(40, 8)] })),
+        };
+        const out = rewrite(w, { zone }, known(w));
+        const done = out.filter((p) => p.fate !== "waits");
+        expect(out).toHaveLength(chosen.length);
+        for (const p of done) expect(fateOf(moveOf(p.id, p.title).use, zone), p.title).not.toBe("swap");
+        expect(new Set(done.map((p) => p.id)).size).toBe(done.length);
+        for (const p of done) for (const s of p.sets) expect(s.kg ?? 0).toBeLessThanOrEqual(40);
+      }),
+      { numRuns: 400 },
+    );
+  });
+});
