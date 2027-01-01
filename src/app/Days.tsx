@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { fateOf, moveOf, other, titleOf, type Template, type Zone } from "../core/moves";
+import { fateOf, moveOf, oneArmed, other, titleOf, type Template, type Zone } from "../core/moves";
 import { options, type Choice, type Planned, type PlannedDay } from "../core/plan";
 import type { Settings } from "./settings";
 import { dose, how, many, noteFor, plain, source, type Unit } from "./words";
@@ -116,7 +116,9 @@ function Detail({ lift: l, settings, custom, onChoose }: Pick<RowProps, "lift" |
             {proposal(id, l, settings.zone, custom)}
           </button>
           {CHOICES.filter(
-            ({ choice }) => choice !== fateOf(moveOf(id, l.instead ?? l.title, custom).use, settings.zone),
+            ({ choice }) =>
+              choice !== fateOf(moveOf(id, l.instead ?? l.title, custom).use, settings.zone) &&
+              (choice !== "good" || oneArmed(moveOf(id, l.instead ?? l.title, custom).use)),
           ).map(({ choice, text }) => (
             <button
               key={choice}

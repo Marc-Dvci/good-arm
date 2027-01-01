@@ -70,6 +70,29 @@ export function toWorkout(w: HevyWorkout): Workout {
 export const MARK = " · good arm";
 export const isOurs = (title: string): boolean => title.trim().toLowerCase().endsWith(MARK.trim());
 
+/** Above this many times the usual weight of a lift, a number is a slip of the thumb: 2400 for 240. */
+const SLIP = 2.5;
+/** The log with such weights put back to the lifter's own usual one. Three workouts with a lift are needed to know it. */
+export function withoutSlips(all: Workout[]): Workout[] {
+  const tops = new Map<string, number[]>();
+  for (const w of all)
+    for (const l of w.lifts) {
+      const top = Math.max(0, ...l.sets.map((s) => s.kg ?? 0));
+      if (top > 0) tops.set(l.id, [...(tops.get(l.id) ?? []), top]);
+    }
+  const usual = new Map(
+    [...tops].filter(([, t]) => t.length >= 3).map(([id, t]) => [id, t.sort((a, b) => a - b)[t.length >> 1] ?? 0]),
+  );
+  return all.map((w) => ({
+    ...w,
+    lifts: w.lifts.map((l) => {
+      const kg = usual.get(l.id);
+      const slips = kg && l.sets.some((s) => (s.kg ?? 0) > SLIP * kg);
+      return slips ? { ...l, sets: l.sets.map((s) => ((s.kg ?? 0) > SLIP * kg ? { ...s, kg } : s)) } : l;
+    }),
+  }));
+}
+
 export const working = (sets: WorkSet[]): WorkSet[] => sets.filter((s) => s.type !== "warmup");
 
 const WINDOW = 28 * DAY;

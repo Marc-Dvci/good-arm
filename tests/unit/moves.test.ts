@@ -14,6 +14,10 @@ describe("what each exercise asks of the arms", () => {
     ["Bicep Curl (Dumbbell)", ["good", "good", "good"]],
     ["Lat Pulldown (Cable)", ["good", "good", "good"]],
     ["Lunge (Dumbbell)", ["good", "good", "good"]],
+    ["Crunch", ["stays", "stays", "swap"]],
+    ["Hollow Rock", ["stays", "stays", "swap"]],
+    ["Crunch (Weighted)", ["good", "good", "good"]],
+    ["Squat (Suspension)", ["swap", "swap", "swap"]],
     ["Squat (Barbell)", ["swap", "swap", "swap"]],
     ["Hack Squat (Machine)", ["stays", "stays", "swap"]],
     ["Lying Leg Curl (Machine)", ["stays", "stays", "swap"]],
@@ -27,7 +31,7 @@ describe("what each exercise asks of the arms", () => {
     const moves = Object.values(table.moves);
     expect(moves.length).toBe(452);
     for (const [title, use, family] of moves as [string, string, string][]) {
-      expect(["none", "trap", "pad", "prone", "jolt", "one", "split", "hold", "both"], title).toContain(use);
+      expect(["none", "reach", "trap", "pad", "prone", "jolt", "one", "split", "hold", "both"], title).toContain(use);
       expect(Object.keys(table.standIns), title).toContain(family);
     }
   });
@@ -62,6 +66,8 @@ describe("an exercise that the lifter made", () => {
     ["My bar row", "barbell", "upper_back", "both", "row"],
     ["Landmine row, one arm", "barbell", "upper_back", "one", "row"],
     ["Pinky curl", "dumbbell", "biceps", "one", "curl"],
+    ["My dumbbell pullover", "dumbbell", "chest", "both", "press"],
+    ["Single arm pullover", "dumbbell", "chest", "one", "press"],
     ["Step over", "dumbbell", "quadriceps", "hold", "squat"],
     ["Hammer chest", "machine", "chest", "split", "press"],
     ["Unilateral pulley", "machine", "lats", "one", "pulldown"],

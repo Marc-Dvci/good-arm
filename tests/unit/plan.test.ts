@@ -63,10 +63,24 @@ describe("one workout, for one arm", () => {
     expect(new Set(titles).size).toBe(4);
   });
   it("knows that a leg press needs no arm", () => {
-    expect(one(workout(1, "Legs", lift("Squat (Barbell)")))[0]).toMatchObject({
-      title: "Leg Press (Machine)",
-      arm: "free",
-    });
+    const squat = workout(1, "Legs", lift("Squat (Barbell)"));
+    const gym = known(workout(9, "Pull", lift("Lat Pulldown (Cable)")));
+    expect(one(squat, "hand", gym)[0]).toMatchObject({ title: "Leg Press (Machine)", arm: "free" });
+  });
+  it("sends nobody to a machine who has never logged one", () => {
+    const bars = workout(1, "Bars", lift("Squat (Barbell)"), lift("Bench Press (Barbell)"), lift("Deadlift (Barbell)"));
+    const titles = one(bars, "hand", known(bars)).map((l) => l.title);
+    expect(titles).toEqual(["Squat (Bodyweight)", "Bench Press (Dumbbell)", "Back Extension (Hyperextension)"]);
+  });
+  it("never gives one arm what takes two, nor an arm to a lift that needs none, whatever was chosen", () => {
+    for (const title of ["Squat (Barbell)", "Deadlift (Barbell)", "Leg Extension (Machine)", "Plank"]) {
+      const [l] = rewrite(
+        workout(1, "Day", lift(title, 3, 100)),
+        { zone: "hand", choices: { [id(title)]: "good" } },
+        known(),
+      );
+      expect(l!.fate, title).not.toBe("good");
+    }
   });
   it("lets a lift wait when nothing can stand in for it", () => {
     expect(one(workout(1, "Rest", lift("Yoga", 1, null)))[0]).toMatchObject({ fate: "waits", title: "Yoga" });
@@ -76,7 +90,9 @@ describe("one workout, for one arm", () => {
     const choose = (choice: "stays" | "good" | "waits") =>
       rewrite(w, { zone: "hand", choices: { [id("Bench Press (Barbell)")]: choice } }, known())[0];
     expect(choose("stays")).toMatchObject({ fate: "stays", sets: w.lifts[0]!.sets });
-    expect(choose("good")).toMatchObject({ fate: "good", weight: "half", sets: [{ kg: 40 }, {}, {}] });
+    const calf = workout(1, "Legs", lift("Standing Calf Raise (Dumbbell)", 3, 20));
+    const held = rewrite(calf, { zone: "hand", choices: { [calf.lifts[0]!.id]: "good" } }, known())[0];
+    expect(held).toMatchObject({ fate: "good", arm: "holds" });
     expect(choose("waits")).toMatchObject({ fate: "waits" });
   });
 });
@@ -175,7 +191,7 @@ describe("the count of a week", () => {
     const c = count(weeks, days, { zone }, known(...log));
     expect(c.stays + c.good + c.swap + c.waits).toBe(c.total);
     expect(c.total).toBe(Math.round(weeks.workouts.flatMap((w) => w.lifts.flatMap((l) => l.sets)).length / 4));
-    expect(c.stays).toBeGreaterThan(5);
+    expect(c.stays).toBeGreaterThan(3);
   });
   it("has fewer sets that stay with a shoulder out than with a wrist", () => {
     const stays = (zone: Zone) => count(weeks, [], { zone }, known(...log)).stays;

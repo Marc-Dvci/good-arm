@@ -97,7 +97,7 @@ export function Save({ days, settings, connected }: Props) {
     <div className="preview">
       <p>
         Hevy gets a folder named {FOLDER} with these routines. Your own routines stay as they are. Each of the new ones
-        says: <q>{about}</q>
+        says: <q>{about}</q> Saving sends this and the notes to your Hevy account, and nowhere else.
       </p>
       <ul>
         {days.map((d) => (

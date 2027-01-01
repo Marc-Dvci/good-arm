@@ -37,13 +37,16 @@ export interface Out {
   zone: Zone;
 }
 
+/** A weight hugged to the chest, or one of two dumbbells. */
+const held = (title: string): string => (/weighted/i.test(title) ? "the weight" : "one dumbbell");
+
 /** What to do with an exercise, in a few words, beside its name. */
 export function how(l: Planned, { side }: Out): string {
   const arm = other(side);
   if (l.fate === "stays") return "as it is";
   if (l.fate === "waits") return "waits for both arms";
   if (l.arm === "free") return "no arm needed";
-  if (l.arm === "holds") return `one dumbbell, ${arm} hand`;
+  if (l.arm === "holds") return `${held(l.title)}, ${arm} hand`;
   return `${arm} arm`;
 }
 
@@ -80,7 +83,8 @@ export function noteFor(l: Planned, out: Out): string {
   const Arm = arm === "left" ? "Left" : "Right";
   const text: string[] = [];
   if (l.fate === "stays") return "";
-  if (l.arm === "holds") text.push(`One dumbbell, in the ${arm} hand.`);
+  if (l.arm === "holds")
+    text.push(`${held(l.title) === "one dumbbell" ? "One dumbbell" : "Hold the weight"}, in the ${arm} hand.`);
   if (l.arm === "works") text.push(`${Arm} arm only.`);
   if (l.instead) text.push(`Stands in for ${l.instead}.`);
   if (l.weight === "half") text.push("Half of your usual weight.");

@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { daysOf, isOurs, lastWeeks, working } from "../core/log";
+import { daysOf, isOurs, lastWeeks, withoutSlips, working } from "../core/log";
 import { other } from "../core/moves";
 import { count, plan, sessionsUntil, waitingLifts, type Choice } from "../core/plan";
 import { Days } from "./Days";
@@ -38,7 +38,8 @@ export function App() {
     change({ choices: Object.fromEntries(choice ? [...others, [id, choice]] : others) });
   };
 
-  const { workouts, custom, unit } = log;
+  const { custom, unit } = log;
+  const workouts = useMemo(() => withoutSlips(log.workouts), [log.workouts]);
   const { side, zone, until } = settings;
   const weeks = useMemo(() => lastWeeks(workouts, now), [workouts, now]);
   const made = useMemo(() => {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { daysOf, isOurs, lastWeeks, latestBest, toWorkout, working } from "../../src/core/log";
+import { daysOf, isOurs, lastWeeks, latestBest, toWorkout, working, withoutSlips } from "../../src/core/log";
 import { exampleLog } from "../../src/example/log";
 import { titleOf } from "../../src/core/moves";
 import { id, lift, NOW, set, workout } from "./make";
@@ -77,5 +77,19 @@ describe("the example", () => {
   });
   it("ends two days ago", () => {
     expect(exampleLog(NOW)[0]!.start_time.slice(0, 10)).toBe("2026-12-28");
+  });
+});
+
+describe("a slip of the thumb", () => {
+  const press = (ago: number, kg: number) => workout(ago, "Legs", lift("Leg Press (Machine)", 2, kg));
+  it("goes back to the usual weight of that lift", () => {
+    const [first] = withoutSlips([press(1, 2400), press(4, 240), press(8, 230), press(12, 220)]);
+    expect(first!.lifts[0]!.sets.map((s) => s.kg)).toEqual([240, 240]);
+  });
+  it("leaves progress and short logs alone", () => {
+    const log = [press(1, 260), press(4, 240), press(8, 200), press(12, 120)];
+    expect(withoutSlips(log)).toEqual(log);
+    const short = [press(1, 2400), press(4, 240)];
+    expect(withoutSlips(short)).toEqual(short);
   });
 });

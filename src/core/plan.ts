@@ -2,6 +2,8 @@ import { DAY, isOurs, latestBest, working, type Best, type DayOf, type Weeks, ty
 import {
   fateOf,
   moveOf,
+  needsMachine,
+  oneArmed,
   standIns,
   titleOf,
   type Family,
@@ -92,18 +94,24 @@ function own(id: string, { history, step }: Known): { kg: number; seen: Best } |
 export const options = (family: Family, zone: Zone): string[] =>
   standIns(family).filter((id) => fateOf(moveOf(id, titleOf(id)).use, zone) !== "swap");
 
-/** The first exercise of a family that is still free, those the lifter has done before first. */
+/** The first exercise of a family that is still free: those the lifter has done before, then those that need no machine for someone who has never logged one. */
 function pick(family: Family, taken: Set<string>, zone: Zone, known: Known): string | undefined {
   const free = options(family, zone).filter((id) => !taken.has(id));
   const done = new Set(known.history.flatMap((w) => w.lifts.map((l) => l.id)));
-  return free.find((id) => done.has(id)) ?? free[0];
+  const machines = known.history.some((w) => w.lifts.some((l) => needsMachine(l.title)));
+  return (
+    free.find((id) => done.has(id)) ?? (machines ? undefined : free.find((id) => !needsMachine(titleOf(id)))) ?? free[0]
+  );
 }
 
 const armFor = (use: Use): Planned["arm"] => (use === "hold" ? "holds" : "works");
 const wanted = (choice: Choice | undefined): string | undefined =>
   choice?.startsWith("use ") ? choice.slice(4) : undefined;
-const fateFor = (move: Move, choice: Choice | undefined, zone: Zone): Fate =>
-  choice === "stays" || choice === "good" || choice === "waits" ? choice : choice ? "swap" : fateOf(move.use, zone);
+const fateFor = (move: Move, choice: Choice | undefined, zone: Zone): Fate => {
+  // Kept from an earlier visit, or from a table that has changed since: one arm never gets what only two can do.
+  if (!choice || (choice === "good" && !oneArmed(move.use))) return fateOf(move.use, zone);
+  return choice === "stays" || choice === "good" || choice === "waits" ? choice : "swap";
+};
 
 /** One workout, rewritten for one arm. */
 export function rewrite(workout: Workout, { zone, choices = {} }: Injury, known: Known): Planned[] {

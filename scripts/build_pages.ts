@@ -10,6 +10,12 @@ const many = (use: string) => rows.filter((r) => r[1] === use).length;
 const USES: [use: string, what: string, examples: string, then: string][] = [
   ["none", "Nothing, or a handle to steady yourself", "Leg extension, crunch, leg press", "Stays as it is"],
   [
+    "reach",
+    "No load, but the arms go behind the head, overhead or forward",
+    "Crunch, sit-up, hollow rock",
+    "Stays, or a stand-in with a shoulder out",
+  ],
+  [
     "trap",
     "Pads that rest on the shoulders",
     "Hack squat, standing calf raise",
@@ -30,7 +36,12 @@ const USES: [use: string, what: string, examples: string, then: string][] = [
     "Lat pulldown, triceps pushdown",
     "Good arm, half the weight, rounded down",
   ],
-  ["hold", "Dumbbells in the hands while the legs work", "Lunge, Romanian deadlift", "One dumbbell in the good hand"],
+  [
+    "hold",
+    "Weights in the hands while the legs or the trunk work",
+    "Lunge, Romanian deadlift, weighted crunch",
+    "The weight in the good hand",
+  ],
   ["both", "Two working arms", "Bench press, pull-up, back squat", "A stand-in for the same muscles"],
 ];
 const sign = (n: number) => `${n > 0 ? "+" : "−"}${Math.abs(n)}%`;
