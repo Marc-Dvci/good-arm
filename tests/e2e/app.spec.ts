@@ -48,6 +48,7 @@ test.describe("the example", () => {
 
   test("draws one stroke for every set of the week", async ({ page }) => {
     await page.goto("/");
+    await expect(page.locator(".tallies li")).toHaveCount(4);
     const said = await page.locator(".said").allTextContents();
     const strokes = await page
       .locator(".strokes")
@@ -355,6 +356,8 @@ test.describe("a connected account", () => {
     await page.clock.install({ time: now });
     const { events } = await connect(page);
     await expect(page.locator(".lead").first()).not.toContainText("You have done");
+    // The first reading has ended once the log is kept.
+    await expect.poll(() => page.evaluate(() => localStorage.getItem("good-arm.who"))).toBe("ana");
     events.push({ type: "updated", workout: { ...workout(-0.001, "Push · good arm", LEGS), id: "gym" } });
     await page.clock.fastForward(60_000);
     await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
