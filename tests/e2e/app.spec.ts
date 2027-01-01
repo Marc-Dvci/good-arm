@@ -46,6 +46,15 @@ test.describe("the example", () => {
       expect(tight).toEqual([]);
     });
 
+  test("leads from the cast to the workouts on a phone", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto("/");
+    await page.getByRole("link", { name: "See the workouts" }).click();
+    await expect(page.locator("#week-title")).toBeInViewport();
+    await page.setViewportSize({ width: 1366, height: 768 });
+    await expect(page.getByRole("link", { name: "See the workouts" })).toBeHidden();
+  });
+
   test("draws one stroke for every set of the week", async ({ page }) => {
     await page.goto("/");
     await expect(page.locator(".tallies li")).toHaveCount(4);
@@ -302,6 +311,10 @@ test.describe("a connected account", () => {
     expect(writes).toEqual([]);
     await page.getByRole("button", { name: "Save 2 routines" }).click();
     await expect(page.getByRole("status")).toContainText("Saved. 2 routines are in Hevy, in the folder Good Arm.");
+    await expect(page.getByRole("link", { name: "See them in Hevy" })).toHaveAttribute(
+      "href",
+      "https://hevy.com/routines",
+    );
     expect(folders).toEqual([{ id: 7, title: "Good Arm" }]);
     expect(routines.map((r) => [r.title, r.folder_id])).toEqual([
       ["Push", null],

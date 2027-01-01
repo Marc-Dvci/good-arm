@@ -117,6 +117,8 @@ const ease = (kg: number, from: number, to: number, step: number): number =>
  * lifts of 68 people fall in two groups: one arm, mostly between 30 and 55%, and both together, from 70% up. Iso-lateral machines are nearly all in the second.
  */
 const ONE_OF_TWO = 0.65;
+/** A fly is done with about half the weight of a press. */
+const FLY = 0.5;
 /** The most that one hand is taken to lift, in kilograms. Below a third of it, nobody needs both. */
 const ONE_HAND: Partial<Record<Family, number>> = {
   press: 60,
@@ -140,12 +142,18 @@ interface Strength {
   lift: Map<string, number>;
   bar: Map<Family, number>;
   stack: Map<Family, number>;
+  /** They write down two dumbbells as one weight, as their presses, rows and curls show next to a barbell. */
+  pairs: boolean;
 }
+const isDumbbell = (title: string): boolean => /dumbbell/i.test(title);
+/** The lifts that tell how somebody logs, because a barbell does the same. */
+const TELLING = new Set<Family>(["press", "row", "overhead", "curl"]);
 const strengths = new WeakMap<Workout[], Strength>();
 function strength({ history, custom }: Known): Strength {
   const known = strengths.get(history);
   if (known) return known;
-  const s: Strength = { lift: new Map(), bar: new Map(), stack: new Map() };
+  const s: Strength = { lift: new Map(), bar: new Map(), stack: new Map(), pairs: false };
+  const votes = new Map<string, Move>();
   const up = <K>(map: Map<K, number>, key: K, kg: number) => map.set(key, Math.max(map.get(key) ?? 0, kg));
   for (const w of history)
     if (!isOurs(w.title))
@@ -156,23 +164,34 @@ function strength({ history, custom }: Known): Strength {
         up(s.lift, l.id, best);
         if (move.use === "both" && /barbell|smith/i.test(move.title)) up(s.bar, move.family, best);
         if (move.use === "split") up(s.stack, move.family, best);
+        if (move.use === "one" && isDumbbell(move.title) && !byItself(move.title) && !/fly|raise/i.test(move.title))
+          if (TELLING.has(move.family)) votes.set(l.id, move);
       }
+  const both = [...votes].filter(([id, m]) => {
+    const bar = s.bar.get(m.family);
+    return bar && (s.lift.get(id) ?? 0) > ONE_OF_TWO * bar;
+  }).length;
+  const each = [...votes].filter(([, m]) => s.bar.has(m.family)).length - both;
+  s.pairs = both >= 2 && both >= 2 * each;
   strengths.set(history, s);
   return s;
 }
 
 /** Whether the weights logged for an exercise are for both arms together, where one arm is asked for. */
 export function forBoth(id: string, move: Move, kg: number, known: Known): boolean {
-  if (byItself(move.title)) return false;
+  const { lift, bar, stack, pairs } = strength(known);
+  // A row with one dumbbell is an exercise for one arm, except for somebody who always writes down two.
+  if (byItself(move.title) && !(pairs && /^dumbbell row$/i.test(move.title))) return false;
   if (move.use === "hold") return kg > IN_HAND && !ONE_WEIGHT.test(move.title);
   if (move.use !== "one") return false;
   const iso = isoLateral(move.title);
   const most = iso ? ONE_SIDE : (ONE_HAND[move.family] ?? 60);
   if (kg > most) return true;
   if (!iso && kg < most / 3) return false;
-  const { lift, bar, stack } = strength(known);
+  if (pairs && isDumbbell(move.title)) return true;
   const together = bar.get(move.family) ?? (iso ? undefined : stack.get(move.family));
-  return together ? (lift.get(id) ?? 0) > ONE_OF_TWO * together : iso;
+  const share = ONE_OF_TWO * (/\bfl(y|ies)\b/i.test(move.title) ? FLY : 1);
+  return together ? (lift.get(id) ?? 0) > share * together : iso;
 }
 
 type Own = Pick<Planned, "seen" | "halved" | "eased" | "pair"> & { kg: number; reps: number; seen: Best };
@@ -186,7 +205,7 @@ function own(id: string, known: Known, choices: Injury["choices"] = {}): Own | u
   const pair = choices[id] !== "each" && forBoth(id, move, seen.kg, known);
   const found = { reps: seen.reps, seen, ...(pair ? { pair: seen.kg } : {}) };
   return pair || move.use === "split"
-    ? { ...found, kg: half(seen.kg, known.step), halved: true }
+    ? { ...found, kg: pair ? seen.kg / 2 : half(seen.kg, known.step), halved: true }
     : { ...found, kg: seen.kg };
 }
 /** The same weight, or a lighter one for so many reps if it was logged for a few heavy ones. */
@@ -254,7 +273,9 @@ export function rewrite(workout: Workout, { zone, choices = {} }: Injury, known:
       const top = Math.max(0, ...lift.sets.map((s) => s.kg ?? 0));
       const pair = loaded && choices[lift.id] !== "each" && forBoth(lift.id, move, top, known);
       const shared = pair || move.use === "split";
-      const sets = shared ? lift.sets.map((s) => ({ ...s, kg: s.kg ? half(s.kg, known.step) : s.kg })) : lift.sets;
+      // Two dumbbells, or two sides with plates, come apart into equal halves. A stack goes down to the next plate.
+      const cut = (kg: number) => (pair ? kg / 2 : half(kg, known.step));
+      const sets = shared ? lift.sets.map((s) => ({ ...s, kg: s.kg ? cut(s.kg) : s.kg })) : lift.sets;
       const planned = as("good", !loaded ? "none" : shared ? "half" : "same", sets, armFor(move.use));
       return pair ? { ...planned, pair: top } : planned;
     }

@@ -83,7 +83,10 @@ export function Save({ days, settings, connected }: Props) {
     return (
       <p role="status">
         Saved. {many(chosen.length, "routine")} {chosen.length === 1 ? "is" : "are"} in Hevy, in the folder {FOLDER}.
-        Your own routines are as they were.
+        Your own routines are as they were.{" "}
+        <a href="https://hevy.com/routines" target="_blank" rel="noreferrer">
+          See them in Hevy
+        </a>
       </p>
     );
   if (state.at === "failed")

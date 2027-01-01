@@ -137,11 +137,11 @@ describe("a weight for one arm", () => {
     expect(each.pair).toBeUndefined();
   });
   it("is half of two dumbbells logged together, and all of one", () => {
-    expect(first("Bicep Curl (Dumbbell)", 34)).toMatchObject({ pair: 34, sets: [{ kg: 15 }, {}, {}] });
+    expect(first("Bicep Curl (Dumbbell)", 34)).toMatchObject({ pair: 34, sets: [{ kg: 17 }, {}, {}] });
     expect(first("Bicep Curl (Dumbbell)", 18)).toMatchObject({ weight: "same", sets: [{ kg: 18 }, {}, {}] });
     expect(first("Incline Bench Press (Dumbbell)", 76, 8, known())).toMatchObject({
       pair: 76,
-      sets: [{ kg: 37.5 }, {}, {}],
+      sets: [{ kg: 38 }, {}, {}],
     });
     expect(first("Romanian Deadlift (Dumbbell)", 80)).toMatchObject({
       arm: "holds",
@@ -160,6 +160,27 @@ describe("a weight for one arm", () => {
       weight: "same",
       sets: [{ kg: 140 }, {}, {}],
     });
+  });
+  it("is half of every dumbbell for someone who logs them in pairs, a fly and a raise included", () => {
+    const pairs = known(
+      workout(20, "All", lift("Bench Press (Barbell)", 3, 60, 8), lift("Bicep Curl (Barbell)", 3, 30, 8)),
+      workout(21, "Pairs", lift("Bench Press (Dumbbell)", 3, 44, 10), lift("Bicep Curl (Dumbbell)", 3, 28, 10)),
+    );
+    expect(first("Chest Fly (Dumbbell)", 28, 10, pairs)).toMatchObject({ pair: 28, sets: [{ kg: 14 }, {}, {}] });
+    expect(first("Lateral Raise (Dumbbell)", 18, 12, pairs)).toMatchObject({ pair: 18, sets: [{ kg: 9 }, {}, {}] });
+    expect(first("Dumbbell Row", 44, 10, pairs)).toMatchObject({ pair: 44, sets: [{ kg: 22 }, {}, {}] });
+    expect(first("Single Arm Cable Row", 30, 10, pairs).pair).toBeUndefined();
+    // The same weights are for one arm when the presses and curls are.
+    const singles = known(
+      workout(20, "All", lift("Bench Press (Barbell)", 3, 100, 8), lift("Bicep Curl (Barbell)", 3, 50, 8)),
+      workout(21, "One", lift("Bench Press (Dumbbell)", 3, 40, 10), lift("Bicep Curl (Dumbbell)", 3, 20, 10)),
+    );
+    expect(first("Lateral Raise (Dumbbell)", 18, 12, singles).weight).toBe("same");
+    expect(first("Dumbbell Row", 44, 10, singles).weight).toBe("same");
+  });
+  it("is half of a fly that weighs as much as a fly with two", () => {
+    expect(first("Chest Fly (Dumbbell)", 36, 10)).toMatchObject({ pair: 36, sets: [{ kg: 18 }, {}, {}] });
+    expect(first("Chest Fly (Dumbbell)", 20, 10).weight).toBe("same");
   });
   it("gets lighter for a stand-in that was only done for a few heavy reps", () => {
     const old = workout(60, "Push", lift("Iso-Lateral Chest Press (Machine)", 3, 140, 3));

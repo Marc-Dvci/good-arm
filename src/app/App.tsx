@@ -108,6 +108,11 @@ export function App() {
                       : "No workouts yet to rewrite."}
                 </h1>
                 {total > 0 && <Tallies count={made.tally} side={side} />}
+                {total > 0 && (
+                  <a className="down" href="#week-title">
+                    See {log.mine ? "your" : "the"} workouts
+                  </a>
+                )}
               </div>
             </div>
             {total === 0 && !reads && log.mine && (
