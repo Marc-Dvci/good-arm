@@ -90,4 +90,4 @@ export function noteFor(l: Planned, out: Out): string {
 }
 
 export const headline = (kept: number, total: number): string =>
-  kept === total ? `All ${total} of your weekly sets go on.` : `${kept} of your ${total} weekly sets go on.`;
+  kept === total ? `All ${total} weekly sets still stand.` : `${kept} of ${total} weekly sets still stand.`;

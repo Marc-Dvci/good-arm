@@ -4,7 +4,7 @@
 [![licence: MIT](https://img.shields.io/badge/licence-MIT-16202b)](LICENSE)
 [![open the app](https://img.shields.io/badge/open-good--arm.pages.dev-1b3f9e)](https://good-arm.pages.dev)
 
-[![A plaster cast with felt-tip writing: my left wrist is in a cast until 28 January, all 69 of your weekly sets go on, and one tally stroke for each set](docs/images/cast.png)](https://good-arm.pages.dev)
+[![A plaster cast with felt-tip writing: my left wrist is in a cast until 28 January, all 69 weekly sets still stand, and one tally stroke for each set](docs/images/cast.png)](https://good-arm.pages.dev)
 
 **Good Arm rewrites your Hevy training for the weeks with one arm in a cast or a sling, and adds the sets that help the other arm keep its strength.**
 
@@ -25,7 +25,7 @@ hands, with weights from your own log. You read the new routines, press Save, an
 |---|---|
 | Knows its people | It starts where they are: a cast, a date, and a week of training they don't want to lose. It prints as a list to go through with a physio |
 | Speaks their language | Sets, stand-ins, the good arm. The notes in Hevy say "Right arm only. Half of your usual weight." |
-| Uses the numbers they care about | Weekly sets that go on, one-arm weights from their own log, workouts until the cast comes off, and the weights that wait for both arms ([`src/core/plan.ts`](src/core/plan.ts)) |
+| Uses the numbers they care about | Weekly sets that still stand, one-arm weights from their own log, workouts until the cast comes off, and the weights that wait for both arms ([`src/core/plan.ts`](src/core/plan.ts)) |
 | Fit with Hevy | It reads what you did, and gives back routines with notes. Your own routines are never changed ([`src/core/save.ts`](src/core/save.ts)) |
 
 You don't need a cast to try it. Open [good-arm.pages.dev](https://good-arm.pages.dev), press **Connect Hevy**, and see your own week with one arm out. Then change the wrist for a shoulder. The page also opens on an example,

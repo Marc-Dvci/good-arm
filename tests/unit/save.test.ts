@@ -97,8 +97,8 @@ describe("the words on the page", () => {
     expect(weight(step("lbs"), "lbs")).toBe("5\u00a0lb");
     expect(step("kg")).toBe(2.5);
   });
-  it("open on the sets that go on", () => {
-    expect(headline(61, 69)).toBe("61 of your 69 weekly sets go on.");
-    expect(headline(69, 69)).toBe("All 69 of your weekly sets go on.");
+  it("open on the sets that still stand", () => {
+    expect(headline(61, 69)).toBe("61 of 69 weekly sets still stand.");
+    expect(headline(69, 69)).toBe("All 69 weekly sets still stand.");
   });
 });

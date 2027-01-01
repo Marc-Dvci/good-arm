@@ -27,8 +27,11 @@ test.describe("the example", () => {
   for (const size of SIZES)
     test(`fits a ${size.name}`, async ({ page }) => {
       await page.setViewportSize(size);
+      await page.route("**/api/session", (r) => r.fulfill({ json: { connected: false, signIn: true } }));
       await page.goto("/");
-      await expect(h1(page)).toHaveText(/^All \d+ of your weekly sets go on\.$/);
+      await expect(page.getByRole("link", { name: "Connect Hevy", exact: true })).toBeVisible();
+      expect((await page.locator(".logo").boundingBox())!.height, "the name stays on one line").toBeLessThan(50);
+      await expect(h1(page)).toHaveText(/^All \d+ weekly sets still stand\.$/);
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(size.width);
       expect((await page.locator("header").boundingBox())!.height).toBeLessThan(70);
       const tallies = (await page.locator(".tallies").boundingBox())!;
@@ -96,7 +99,7 @@ test.describe("the example", () => {
     await expect(bench.getByRole("button", { name: "Use a stand-in" })).toHaveAttribute("aria-pressed", "true");
     await bench.getByRole("button", { name: "Leave it out" }).click();
     await expect(row(page, "Bench Press (Barbell)")).toContainText("waits for both arms");
-    await expect(h1(page)).toHaveText(/^\d+ of your \d+ weekly sets go on\.$/);
+    await expect(h1(page)).toHaveText(/^\d+ of \d+ weekly sets still stand\.$/);
     await row(page, "Bench Press (Barbell)").getByRole("button", { name: "Use a stand-in" }).click();
     await expect(h1(page)).toHaveText(/^All/);
   });
@@ -274,7 +277,7 @@ test.describe("a connected account", () => {
 
   test("rewrites the lifter's own week, and marks what it guessed", async ({ page }) => {
     await connect(page);
-    await expect(h1(page)).toHaveText("All 15 of your weekly sets go on.");
+    await expect(h1(page)).toHaveText("All 15 weekly sets still stand.");
     await expect(row(page, "My chest thing")).toContainText("3 × 10, 25\u00a0kg");
     await expect(row(page, "My chest thing")).toContainText("my guess");
     await expect(row(page, "Leg Press (Machine)")).toContainText("as it is");
@@ -356,7 +359,7 @@ test.describe("a connected account", () => {
     await page.clock.fastForward(60_000);
     await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
     await expect(page.locator(".lead").first()).toContainText("You have done 1 workout with the right arm so far.");
-    await expect(h1(page)).toHaveText("All 15 of your weekly sets go on.");
+    await expect(h1(page)).toHaveText("All 15 weekly sets still stand.");
   });
 
   test("welcomes an account without workouts, and opens the example", async ({ page }) => {

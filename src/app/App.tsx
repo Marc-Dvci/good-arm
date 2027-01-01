@@ -152,7 +152,7 @@ export function App() {
 function Account({ log, onLeave }: { log: Log; onLeave: () => void }) {
   return (
     <div className="account">
-      <span>{log.mine ? log.username : "Example"}</span>
+      <span className={log.mine ? undefined : "is-example"}>{log.mine ? log.username : "Example"}</span>
       {log.mine ? (
         <button className="soft" onClick={onLeave}>
           Disconnect

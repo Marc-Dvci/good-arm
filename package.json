@@ -1,6 +1,6 @@
 {
   "name": "good-arm",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "private": true,
   "type": "module",
   "description": "Good Arm rewrites your Hevy training for the weeks with one arm in a cast or a sling, and adds the sets that help the other arm keep its strength.",

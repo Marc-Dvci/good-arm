@@ -54,7 +54,7 @@ function Row({ lift: l, settings, unit, custom, open, onOpen, onChoose }: RowPro
         <span className="name">
           {l.instead ? (
             <>
-              <s>{plain(l.instead)}</s> <b>{l.title}</b>
+              <s>{plain(l.instead)}</s> <span aria-hidden="true">→</span> <b>{l.title}</b>
             </>
           ) : (
             <b>{l.title}</b>
