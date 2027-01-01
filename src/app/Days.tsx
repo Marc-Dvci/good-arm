@@ -2,7 +2,7 @@ import { useState } from "react";
 import { fateOf, moveOf, oneArmed, other, titleOf, type Template, type Zone } from "../core/moves";
 import { options, type Choice, type Planned, type PlannedDay } from "../core/plan";
 import type { Settings } from "./settings";
-import { dose, how, many, noteFor, plain, source, type Unit } from "./words";
+import { dose, how, many, noteFor, plain, source, weight, type Unit } from "./words";
 
 interface Props {
   days: PlannedDay[];
@@ -62,7 +62,7 @@ interface RowProps extends Omit<Props, "days"> {
   onOpen: () => void;
 }
 function Row({ lift: l, settings, unit, custom, open, onOpen, onChoose }: RowProps) {
-  const from = source(l);
+  const from = source(l, unit);
   return (
     <li className={`row pen-${l.fate}`}>
       <button className="line" aria-expanded={open} onClick={onOpen}>
@@ -85,7 +85,7 @@ function Row({ lift: l, settings, unit, custom, open, onOpen, onChoose }: RowPro
           <path d="M2.5 4.5 6 8l3.5-3.5" />
         </svg>
       </button>
-      {open && <Detail lift={l} settings={settings} custom={custom} onChoose={onChoose} />}
+      {open && <Detail lift={l} settings={settings} unit={unit} custom={custom} onChoose={onChoose} />}
     </li>
   );
 }
@@ -96,7 +96,7 @@ const CHOICES: { choice: Choice; text: (arm: string) => string }[] = [
   { choice: "waits", text: () => "Leave it out" },
 ];
 
-function Detail({ lift: l, settings, custom, onChoose }: Pick<RowProps, "lift" | "settings" | "custom" | "onChoose">) {
+function Detail({ lift: l, settings, unit, custom, onChoose }: Omit<RowProps, "open" | "onOpen">) {
   const note = noteFor(l, settings);
   const arm = other(settings.side) === "left" ? "Left" : "Right";
   const id = l.source;
@@ -109,6 +109,22 @@ function Detail({ lift: l, settings, custom, onChoose }: Pick<RowProps, "lift" |
       {note && (
         <p>
           Hevy shows this note on the exercise: <q>{note}</q>
+        </p>
+      )}
+      {l.pair && (
+        <p>
+          You logged {weight(l.pair, unit)}, which looks like both arms together, so one arm gets half.{" "}
+          <button className="link" onClick={() => onChoose(l.id, "each")}>
+            It was for one arm
+          </button>
+        </p>
+      )}
+      {settings.choices[l.id] === "each" && (
+        <p>
+          The weight you log counts as one arm.{" "}
+          <button className="link" onClick={() => onChoose(l.id, undefined)}>
+            It was for both
+          </button>
         </p>
       )}
       {id && others.length > 0 && (
@@ -125,7 +141,7 @@ function Detail({ lift: l, settings, custom, onChoose }: Pick<RowProps, "lift" |
         <div className="actions">
           <button
             className="soft"
-            aria-pressed={!settings.choices[id] || settings.choices[id].startsWith("use ")}
+            aria-pressed={!settings.choices[id] || /^(use |each)/.test(settings.choices[id])}
             onClick={() => onChoose(id, undefined)}
           >
             {proposal(id, l, settings.zone, custom)}

@@ -21,6 +21,9 @@ export const time = (date: string): number => new Date(`${date}T12:00:00`).getTi
 
 const first = (): Settings => ({ side: "left", zone: "hand", until: iso(Date.now() + 28 * DAY), choices: {} });
 
+/** Whether the lifter has said which arm it is. Until then the page starts from an example. */
+export const hasSaid = (): boolean => localStorage.getItem(KEY) !== null;
+
 export function readSettings(): Settings {
   try {
     const kept = JSON.parse(localStorage.getItem(KEY) ?? "null") as Partial<Settings> | null;

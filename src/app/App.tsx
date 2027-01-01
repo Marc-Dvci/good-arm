@@ -5,7 +5,7 @@ import { count, plan, sessionsUntil, waitingLifts, type Choice } from "../core/p
 import { Days } from "./Days";
 import { Save } from "./Save";
 import { Sentence } from "./Sentence";
-import { keepSettings, readSettings, time, type Settings } from "./settings";
+import { hasSaid, keepSettings, readSettings, time, type Settings } from "./settings";
 import { Tallies } from "./Tallies";
 import { useLog, type Log } from "./useLog";
 import { Why } from "./Why";
@@ -28,10 +28,16 @@ export function App() {
   const [notice] = useState(signInNotice);
   const [now] = useState(() => Date.now());
   const [settings, setSettings] = useState(readSettings);
+  const [said, setSaid] = useState(hasSaid);
   const change = (part: Partial<Settings>) => {
     const next = { ...settings, ...part };
     setSettings(next);
+    setSaid(true);
     keepSettings(next);
+  };
+  const startAfresh = () => {
+    setSettings(readSettings());
+    setSaid(false);
   };
   const choose = (id: string, choice: Choice | undefined) => {
     const others = Object.entries(settings.choices).filter(([key]) => key !== id);
@@ -65,7 +71,7 @@ export function App() {
         <a className="logo" href="/">
           Good Arm
         </a>
-        <Account log={log} onLeave={() => void leave().finally(() => setSettings(readSettings()))} />
+        <Account log={log} onLeave={() => void leave().finally(startAfresh)} />
       </header>
       <main>
         {log.waiting ? (
@@ -73,6 +79,12 @@ export function App() {
         ) : (
           <>
             {notice && !log.mine && <p role="alert">{notice}</p>}
+            {log.slow && (
+              <p role="status">
+                Hevy lets a site read only so much at a time. The rest of your history follows by itself, within about
+                five minutes.
+              </p>
+            )}
             {log.failed && (
               <p role="alert">
                 Hevy stopped answering before the end of your history.{" "}
@@ -83,6 +95,10 @@ export function App() {
             )}
             <div className="cast">
               <div className="ink">
+                <p className="what">
+                  Your Hevy training, rewritten for the weeks with one arm in a cast or a sling.
+                  {log.mine && !said && " It starts with a left wrist. Press the underlined words to change that."}
+                </p>
                 <Sentence settings={settings} onChange={change} />
                 <h1 aria-live="polite">
                   {total > 0
@@ -120,8 +136,9 @@ export function App() {
                   <section aria-labelledby="waiting-title">
                     <h2 id="waiting-title">Waiting for both arms</h2>
                     <p className="lead">
-                      These have a stand-in or a rest for now. Here are the weights you left them at, for the day your{" "}
-                      {ZONES[zone]} is back.
+                      {left > 0
+                        ? `These have a stand-in or a rest for now. Here are the weights you left them at, for the day your ${ZONES[zone]} is back.`
+                        : `Here are the weights you left them at. Start below them: in the studies, four weeks of rest took up to a fifth of an arm's strength.`}
                     </p>
                     <ul className="waiting">
                       {made.waiting.map((w) => (

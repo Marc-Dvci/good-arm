@@ -11,7 +11,9 @@ import {
   type WorkSet,
 } from "./log";
 import {
+  byItself,
   fateOf,
+  isoLateral,
   moveOf,
   needsMachine,
   oneArmed,
@@ -25,8 +27,11 @@ import {
   type Zone,
 } from "./moves";
 
-/** What the lifter decided for an exercise, instead of the table: one of the answers, or the stand-in they want. */
-export type Choice = "stays" | "good" | "waits" | `use ${string}`;
+/**
+ * What the lifter decided for an exercise, instead of the table: one of the answers, or the stand-in they want. `each`: the weight they log
+ * is for one arm.
+ */
+export type Choice = "stays" | "good" | "waits" | "each" | `use ${string}`;
 export interface Injury {
   zone: Zone;
   choices?: Record<string, Choice>;
@@ -57,6 +62,12 @@ export interface Planned {
   weight: WeightFrom;
   /** Where an `own` weight was read. */
   seen?: Best;
+  /** An `own` weight that both arms shared, cut in half. */
+  halved?: true;
+  /** An `own` weight made lighter, because it was logged for fewer reps than asked here. */
+  eased?: true;
+  /** The logged weight, when it is more than one arm lifts and so was counted as both arms together. */
+  pair?: number;
   superset: number | null;
   sets: WorkSet[];
   /** The exercise in the usual workout, which the lifter's choices refer to. */
@@ -82,7 +93,9 @@ export const MIRROR: Record<Zone, Family[]> = {
 };
 /** Sessions a week in the studies, and the sets added when the usual workouts don't have them. */
 export const SESSIONS = 3;
-const ADDED: WorkSet[] = Array.from({ length: 3 }, () => ({ type: "normal", kg: null, reps: 10 }));
+const ADDED = { sets: 3, reps: 10 };
+/** One arm by itself is less steady, so a weight that was logged for fewer reps than this is made lighter. */
+const FEWEST = 8;
 
 /** The latest weight with one arm, once the new routines are in use. It is never halved again. */
 const oneArm = (id: string, history: Workout[]): Best | undefined =>
@@ -93,13 +106,101 @@ const oneArm = (id: string, history: Workout[]): Best | undefined =>
 
 const half = (kg: number, step: number): number => Math.max(step, Math.floor(kg / 2 / step + 1e-9) * step);
 
-/** The weight of an exercise from the lifter's own log, for one arm: from a workout done with one arm, or else from a usual one. */
-function own(id: string, { history, step }: Known): { kg: number; seen: Best } | undefined {
-  const since = oneArm(id, history);
-  if (since) return { kg: since.kg, seen: since };
-  const seen = latestBest(history, id);
-  return seen && { kg: moveOf(id, titleOf(id)).use === "split" ? half(seen.kg, step) : seen.kg, seen };
+/** What a set is worth as a single rep (Epley). Past twelve reps the formula says little. */
+const single = (kg: number, reps: number): number => kg * (1 + Math.min(reps || 10, 12) / 30);
+/** The weight for more reps than a set had, down to the plate. */
+const ease = (kg: number, from: number, to: number, step: number): number =>
+  Math.min(kg, Math.max(step, Math.floor(single(kg, from) / (1 + to / 30) / step + 1e-9) * step));
+
+/**
+ * Many people log what both arms lift together, where Hevy asks for one. Against the best barbell lift for the same muscles, the logged dumbbell
+ * lifts of 68 people fall in two groups: one arm, mostly between 30 and 55%, and both together, from 70% up. Iso-lateral machines are nearly all in the second.
+ */
+const ONE_OF_TWO = 0.65;
+/** The most that one hand is taken to lift, in kilograms. Below a third of it, nobody needs both. */
+const ONE_HAND: Partial<Record<Family, number>> = {
+  press: 60,
+  row: 60,
+  overhead: 45,
+  shrug: 70,
+  curl: 35,
+  triceps: 35,
+  raise: 22.5,
+  rear: 22.5,
+  wrist: 22.5,
+  wrist_back: 15,
+};
+const ONE_SIDE = 90;
+/** The same for a dumbbell held during a leg exercise, unless it is one weight by nature. */
+const IN_HAND = 50;
+const ONE_WEIGHT = /goblet|weighted|sumo|hip thrust|frog|overhead/i;
+
+/** The best lift of every exercise and family, as single reps, out of the workouts with both arms. */
+interface Strength {
+  lift: Map<string, number>;
+  bar: Map<Family, number>;
+  stack: Map<Family, number>;
 }
+const strengths = new WeakMap<Workout[], Strength>();
+function strength({ history, custom }: Known): Strength {
+  const known = strengths.get(history);
+  if (known) return known;
+  const s: Strength = { lift: new Map(), bar: new Map(), stack: new Map() };
+  const up = <K>(map: Map<K, number>, key: K, kg: number) => map.set(key, Math.max(map.get(key) ?? 0, kg));
+  for (const w of history)
+    if (!isOurs(w.title))
+      for (const l of w.lifts) {
+        const best = Math.max(0, ...working(l.sets).map((x) => single(x.kg ?? 0, x.reps ?? 0)));
+        if (best === 0) continue;
+        const move = moveOf(l.id, l.title, custom);
+        up(s.lift, l.id, best);
+        if (move.use === "both" && /barbell|smith/i.test(move.title)) up(s.bar, move.family, best);
+        if (move.use === "split") up(s.stack, move.family, best);
+      }
+  strengths.set(history, s);
+  return s;
+}
+
+/** Whether the weights logged for an exercise are for both arms together, where one arm is asked for. */
+export function forBoth(id: string, move: Move, kg: number, known: Known): boolean {
+  if (byItself(move.title)) return false;
+  if (move.use === "hold") return kg > IN_HAND && !ONE_WEIGHT.test(move.title);
+  if (move.use !== "one") return false;
+  const iso = isoLateral(move.title);
+  const most = iso ? ONE_SIDE : (ONE_HAND[move.family] ?? 60);
+  if (kg > most) return true;
+  if (!iso && kg < most / 3) return false;
+  const { lift, bar, stack } = strength(known);
+  const together = bar.get(move.family) ?? (iso ? undefined : stack.get(move.family));
+  return together ? (lift.get(id) ?? 0) > ONE_OF_TWO * together : iso;
+}
+
+type Own = Pick<Planned, "seen" | "halved" | "eased" | "pair"> & { kg: number; reps: number; seen: Best };
+/** The weight of an exercise from the lifter's own log, for one arm: from a workout done with one arm, or else from a usual one. */
+function own(id: string, known: Known, choices: Injury["choices"] = {}): Own | undefined {
+  const since = oneArm(id, known.history);
+  if (since) return { kg: since.kg, reps: since.reps, seen: since };
+  const seen = latestBest(known.history, id);
+  if (!seen) return undefined;
+  const move = moveOf(id, titleOf(id));
+  const pair = choices[id] !== "each" && forBoth(id, move, seen.kg, known);
+  const found = { reps: seen.reps, seen, ...(pair ? { pair: seen.kg } : {}) };
+  return pair || move.use === "split"
+    ? { ...found, kg: half(seen.kg, known.step), halved: true }
+    : { ...found, kg: seen.kg };
+}
+/** The same weight, or a lighter one for so many reps if it was logged for a few heavy ones. */
+function forReps(found: Own, reps: number, step: number): Own {
+  if (!found.reps || found.reps >= FEWEST) return found;
+  const kg = ease(found.kg, found.reps, reps, step);
+  return { ...found, reps, kg, ...(kg < found.kg ? { eased: true } : {}) };
+}
+const origin = ({ seen, halved, eased, pair }: Own): Partial<Planned> => ({
+  seen,
+  ...(halved ? { halved } : {}),
+  ...(eased ? { eased } : {}),
+  ...(pair ? { pair } : {}),
+});
 
 /** The exercises that can stand in for a family with this injury. */
 export const options = (family: Family, zone: Zone): string[] =>
@@ -120,7 +221,7 @@ const wanted = (choice: Choice | undefined): string | undefined =>
   choice?.startsWith("use ") ? choice.slice(4) : undefined;
 const fateFor = (move: Move, choice: Choice | undefined, zone: Zone): Fate => {
   // Kept from an earlier visit, or from a table that has changed since: one arm never gets what only two can do.
-  if (!choice || (choice === "good" && !oneArmed(move.use))) return fateOf(move.use, zone);
+  if (!choice || choice === "each" || (choice === "good" && !oneArmed(move.use))) return fateOf(move.use, zone);
   return choice === "stays" || choice === "good" || choice === "waits" ? choice : "swap";
 };
 
@@ -150,16 +251,21 @@ export function rewrite(workout: Workout, { zone, choices = {} }: Injury, known:
       return { ...as("good", "own", sets, armFor(move.use)), seen: since };
     }
     if (fate === "good") {
-      const shared = move.use === "split" || move.use === "both";
+      const top = Math.max(0, ...lift.sets.map((s) => s.kg ?? 0));
+      const pair = loaded && choices[lift.id] !== "each" && forBoth(lift.id, move, top, known);
+      const shared = pair || move.use === "split";
       const sets = shared ? lift.sets.map((s) => ({ ...s, kg: s.kg ? half(s.kg, known.step) : s.kg })) : lift.sets;
-      return as("good", !loaded ? "none" : shared ? "half" : "same", sets, armFor(move.use));
+      const planned = as("good", !loaded ? "none" : shared ? "half" : "same", sets, armFor(move.use));
+      return pair ? { ...planned, pair: top } : planned;
     }
     const asked = wanted(choices[lift.id]);
     const id = asked && !taken.has(asked) ? asked : pick(move.family, taken, zone, known);
     if (!id) return as("waits", "none", lift.sets, "free");
     taken.add(id);
     const stand = moveOf(id, titleOf(id));
-    const found = own(id, known);
+    const arm = fateOf(stand.use, zone) === "stays" ? "free" : armFor(stand.use);
+    const logged = own(id, known, choices);
+    const found = logged && arm === "works" ? forReps(logged, FEWEST, known.step) : logged;
     const start = found ? undefined : third(lift, move.family, stand, known.step);
     return {
       ...base,
@@ -167,14 +273,14 @@ export function rewrite(workout: Workout, { zone, choices = {} }: Injury, known:
       title: stand.title,
       fate: "swap",
       instead: lift.title,
-      arm: fateOf(stand.use, zone) === "stays" ? "free" : armFor(stand.use),
+      arm,
       weight: found ? "own" : start ? "third" : "open",
-      ...(found ? { seen: found.seen } : {}),
+      ...(found ? origin(found) : {}),
       // The reps come from the same logged set as the weight: five heavy ones are not fourteen.
       sets: working(lift.sets).map((s) => ({
         type: "normal",
         kg: found?.kg ?? start ?? null,
-        reps: found?.seen.reps || firstReps(s.reps),
+        reps: found?.reps || firstReps(s.reps),
       })),
     };
   });
@@ -191,7 +297,7 @@ const SHARED = new Set<Family>(["press", "overhead", "row", "curl"]);
  */
 function third(lift: Lift, family: Family, stand: Move, step: number): number | undefined {
   const worth = ({ kg, reps }: WorkSet) =>
-    ((kg ?? 0) * (1 + Math.min(reps || 10, firstReps(reps)) / 30)) / (1 + firstReps(reps) / 30);
+    single(kg ?? 0, Math.min(reps || 10, firstReps(reps))) / (1 + firstReps(reps) / 30);
   const top = Math.max(0, ...working(lift.sets).map(worth));
   const fits =
     SHARED.has(family) && /barbell|smith/i.test(lift.title) && /dumbbell/i.test(stand.title) && stand.use === "one";
@@ -224,7 +330,8 @@ export function plan(days: DayOf[], weeks: number, injury: Injury, known: Known)
       if (sessions >= SESSIONS - 0.25) break;
       const id = pick(family, new Set(day.lifts.map((l) => l.id)), injury.zone, known);
       if (!id) continue;
-      const found = own(id, known);
+      const logged = own(id, known, injury.choices);
+      const found = logged && forReps(logged, ADDED.reps, known.step);
       day.lifts.push({
         id,
         title: titleOf(id),
@@ -235,8 +342,8 @@ export function plan(days: DayOf[], weeks: number, injury: Injury, known: Known)
         guess: false,
         superset: null,
         weight: found ? "own" : "open",
-        ...(found ? { seen: found.seen } : {}),
-        sets: ADDED.map((s) => ({ ...s, kg: found?.kg ?? null })),
+        ...(found ? origin(found) : {}),
+        sets: Array.from({ length: ADDED.sets }, () => ({ type: "normal", kg: found?.kg ?? null, reps: ADDED.reps })),
       });
       sessions += day.times / weeks;
     }

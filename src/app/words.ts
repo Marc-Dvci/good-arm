@@ -51,8 +51,11 @@ export function how(l: Planned, { side }: Out): string {
 }
 
 /** Where the weight comes from. */
-export function source(l: Planned): string {
-  const seen = (b: Best) => `your last weight for it, ${day(b.start)}`;
+export function source(l: Planned, unit: Unit): string {
+  const seen = (b: Best) =>
+    l.eased
+      ? `${l.halved ? "half of " : ""}your last ${weight(b.kg, unit)} × ${b.reps}, ${l.halved ? "and lighter" : "made lighter"} for ${l.sets[0]?.reps} reps`
+      : `${l.halved ? "half of " : ""}your last weight for it, ${day(b.start)}`;
   if (l.fate === "waits") return "";
   if (l.weight === "half") return "half of your usual weight";
   if (l.weight === "own" && l.seen) return seen(l.seen);
@@ -88,16 +91,21 @@ export function noteFor(l: Planned, out: Out): string {
     text.push(`${held(l.title) === "one dumbbell" ? "One dumbbell" : "Hold the weight"}, in the ${arm} hand.`);
   if (l.arm === "works") text.push(`${Arm} arm only.`);
   if (l.instead) text.push(`Stands in for ${l.instead}.`);
-  if (l.weight === "half") text.push("Half of your usual weight.");
+  if (l.pair) text.push("Half of what you logged, which looks like both arms together.");
+  else if (l.weight === "half") text.push("Half of your usual weight.");
+  else if (l.halved) text.push("Half of your last weight for it.");
+  if (l.eased) text.push(`Lighter than last time, for ${l.sets[0]?.reps} reps.`);
   if (l.weight === "third") text.push("The weight is a first guess, about a third of your barbell. Adjust it.");
   if (l.weight === "open") text.push("Start light.");
   if (l.mirror) text.push(`Mirror set for your ${out.side} ${ZONES[out.zone]}: 3 to 4 seconds on the way down.`);
   return text.join(" ");
 }
 
-/** How much of the week is left, and how much of that is another exercise now. */
+/** How much of the week is left, and how much of that is another exercise now. When nearly all of it is, nothing was kept. */
 export function headline({ total, waits, swap }: Count): string {
   const kept = total - waits;
+  if (kept > 0 && swap >= 0.75 * kept)
+    return `You can still do ${waits > 0 ? `${kept} of` : "all"} ${many(total, "weekly set")}, ${swap === kept ? "with other exercises" : `${swap} of them with another exercise`}.`;
   const keep =
     waits > 0 ? `You keep ${kept} of ${many(total, "weekly set")}` : `You keep all ${many(total, "weekly set")}`;
   return swap > 0 ? `${keep}, ${swap} with another exercise.` : `${keep}.`;

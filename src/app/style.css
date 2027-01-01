@@ -227,6 +227,9 @@ main > section {
   display: grid;
   gap: var(--space-4);
 }
+.what {
+  color: var(--ink);
+}
 .sentence {
   font-size: var(--text-sentence);
   line-height: 1.4;

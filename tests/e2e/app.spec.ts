@@ -80,6 +80,7 @@ test.describe("the example", () => {
     await expect(page.locator(".lead").first()).toContainText("14 days to go, about 8 workouts");
     await page.getByLabel("Until when").fill("2026-12-29");
     await expect(page.locator(".lead").first()).toContainText("The cast is off.");
+    await expect(page.locator(".waiting").locator("..")).toContainText("Start below them");
   });
 
   test("says where each weight comes from", async ({ page }) => {
@@ -435,6 +436,45 @@ test.describe("a connected account", () => {
       await expect(page.getByRole("alert")).toHaveCount(0);
       expect(failed).toBe(2);
     });
+
+  test("waits for Hevy's limit on requests, and says so", async ({ page }) => {
+    let refused = 0;
+    await connect(page, {
+      pages: 3,
+      before: (r) =>
+        r.request().url().includes("workouts?page=2") && refused++ < 2
+          ? (void r.fulfill({ status: 429, json: {} }), true)
+          : false,
+    });
+    await expect(page.getByRole("status")).toContainText("The rest of your history follows by itself");
+    await expect(page.getByRole("status")).toHaveCount(0, { timeout: 10_000 });
+    await expect(page.getByRole("alert")).toHaveCount(0);
+    expect(refused).toBe(3);
+  });
+
+  test("halves a weight that was logged for both arms, unless the lifter says it was for one", async ({ page }) => {
+    const press = "Iso-Lateral Chest Press (Machine)";
+    const both: Lift[] = [
+      ["Bench Press (Barbell)", 85, 8],
+      [press, 140, 3],
+    ];
+    await connect(page, { workouts: [workout(2, "Push", both), workout(5, "Push", both)] });
+    const iso = row(page, press);
+    await expect(iso).toContainText("3 × 3, 70\u00a0kg");
+    await iso.getByRole("button").first().click();
+    await expect(iso).toContainText("You logged 140\u00a0kg, which looks like both arms together");
+    await iso.getByRole("button", { name: "It was for one arm" }).click();
+    await expect(iso).toContainText("3 × 3, 140\u00a0kg");
+    await iso.getByRole("button", { name: "It was for both" }).click();
+    await expect(iso).toContainText("3 × 3, 70\u00a0kg");
+  });
+
+  test("says that the left wrist is only a start, until the lifter changes it", async ({ page }) => {
+    await connect(page);
+    await expect(page.locator(".what")).toContainText("It starts with a left wrist.");
+    await page.getByLabel("Which arm").selectOption("right");
+    await expect(page.locator(".what")).not.toContainText("It starts with");
+  });
 
   test("reads ten years of training, shows the week at once, and keeps it for the next visit", async ({ page }) => {
     const { asked } = await connect(page, { pages: 156 });

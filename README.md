@@ -10,7 +10,7 @@
 
 [Open it](https://good-arm.pages.dev) · [Method](https://good-arm.pages.dev/method) · [How it works](#how-it-works) · [Run it](#run-it)
 
-You come home from the hospital with a cast on your wrist and one word of advice: rest. Your bench press is gone for six weeks, and it feels as if everything else went with it. It didn't. Your legs are fine,
+You come home from the hospital with a cast on your wrist and one word of advice: rest. Your bench press is gone for six weeks, none of your routines fit any more, and it feels as if everything else went with it. It didn't. Your legs are fine,
 and so is the other arm, which can do more for the one in the cast than you would think. In a [study of 16 volunteers](https://pubmed.ncbi.nlm.nih.gov/29357520/) who each had a forearm in a cast for four weeks,
 those who rested lost 21.6% of the strength in that wrist. Those who trained the free hand lost 2.4%.
 
@@ -38,7 +38,7 @@ without an account.
    named "Evening workout", and for a programme that names each one after its week ([`src/core/log.ts`](src/core/log.ts)).
 3. A table says what each of Hevy's 452 built-in exercises asks of the arms: nothing, a weight for each arm, one stack for both, two working hands ([`data/exercises.json`](data/exercises.json)). With the injury, that
    gives the answer. Exercises that you made yourself are sorted by equipment and muscle, and marked as a guess that you can change.
-4. A stand-in trains the same muscles, isn't in that workout yet, and is one you have done before if there is one. Its weight and reps come from the last time you did it. If your log has none, a dumbbell starts at a third of the barbell it replaces, and any other weight stays empty. Another
+4. A stand-in trains the same muscles, isn't in that workout yet, and is one you have done before if there is one. Its weight and reps come from the last time you did it, made lighter if that was for a few heavy reps. A weight that was logged for both arms together is halved ([`src/core/plan.ts`](src/core/plan.ts)). If your log has none, a dumbbell starts at a third of the barbell it replaces, and any other weight stays empty. Another
    stand-in is one press away, and once you train with one arm, those weights take over.
 5. Mirror sets train the muscles that rest in the cast, on the other side, about three times a week as in the studies. Good Arm marks the ones you already do and adds the rest.
 6. You read the plan, choose the days and press Save. A later change updates the same routines.
@@ -73,9 +73,9 @@ npm start              # http://localhost:8787
 
 | Kind | Tests | What they cover |
 |---|---|---|
-| Unit | 87 | The table, the four weeks, the different workouts in them, the plan for one arm, the mirror sets, the weights, the routine for Hevy, the words. For any workout and any injury, nothing is asked of the arm that is out |
+| Unit | 104 | The table, the four weeks, the different workouts in them, the plan for one arm, the mirror sets, the weights, the routine for Hevy, the words. For any workout and any injury, nothing is asked of the arm that is out |
 | Integration | 24 | Sign-in, the encrypted session, the short list of Hevy calls the server passes on |
-| Browser | 28 | The built page at five sizes, saving and saving again, answers lost on the way, Hevy's limit of four routines, a ten-year history, axe-core accessibility rules |
+| Browser | 31 | The built page at five sizes, saving and saving again, answers lost on the way, Hevy's limit of four routines, a ten-year history, axe-core accessibility rules |
 
 `npm test` runs the first two in a new random order, with the coverage of `src/core`. `npm run test:e2e` runs the third.
 

@@ -73,7 +73,7 @@ describe("the words on the page", () => {
       "right arm",
       "right arm",
     ]);
-    expect(lifts.map(source)).toEqual([
+    expect(lifts.map((l) => source(l, "kg"))).toEqual([
       "about a third of your barbell weight",
       "your usual weight",
       "",
@@ -92,6 +92,21 @@ describe("the words on the page", () => {
     expect(dose(sets([null, 12]), "kg")).toBe("1 × 12");
     expect(dose(sets([null, null], [null, null]), "kg")).toBe("2 sets");
   });
+  it("say when a logged weight was halved, or made lighter for more reps", () => {
+    const [curl] = lifts.filter((l) => l.title === "Bicep Curl (Dumbbell)");
+    const own = { ...curl!, weight: "own" as const, seen: { kg: 44, reps: 5, start: NOW }, sets: [set(17.5, 10)] };
+    expect(source({ ...own, halved: true }, "kg")).toMatch(/^half of your last weight for it, \d+ \w+/);
+    expect(source({ ...own, eased: true }, "kg")).toBe("your last 44\u00a0kg × 5, made lighter for 10 reps");
+    expect(source({ ...own, eased: true, halved: true }, "kg")).toBe(
+      "half of your last 44\u00a0kg × 5, and lighter for 10 reps",
+    );
+    expect(noteFor({ ...own, eased: true, halved: true }, out)).toBe(
+      "Right arm only. Half of your last weight for it. Lighter than last time, for 10 reps. Mirror set for your left elbow: 3 to 4 seconds on the way down.",
+    );
+    expect(noteFor({ ...own, pair: 44 }, out)).toContain(
+      "Half of what you logged, which looks like both arms together.",
+    );
+  });
   it("use the lifter's own unit", () => {
     expect(weight(61.235, "lbs")).toBe("135\u00a0lb");
     expect(weight(step("lbs"), "lbs")).toBe("5\u00a0lb");
@@ -102,5 +117,15 @@ describe("the words on the page", () => {
     expect(headline(week)).toBe("You keep all 69 weekly sets, 33 with another exercise.");
     expect(headline({ ...week, swap: 25, waits: 8 })).toBe("You keep 61 of 69 weekly sets, 25 with another exercise.");
     expect(headline({ ...week, good: 53, swap: 0 })).toBe("You keep all 69 weekly sets.");
+  });
+  it("don't say that a week is kept when nearly all of it is replaced", () => {
+    const week = { stays: 0, good: 0, swap: 42, waits: 0, total: 42, mirror: 9 };
+    expect(headline(week)).toBe("You can still do all 42 weekly sets, with other exercises.");
+    expect(headline({ ...week, good: 4, swap: 38 })).toBe(
+      "You can still do all 42 weekly sets, 38 of them with another exercise.",
+    );
+    expect(headline({ ...week, swap: 36, waits: 6 })).toBe(
+      "You can still do 36 of 42 weekly sets, with other exercises.",
+    );
   });
 });

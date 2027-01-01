@@ -22,7 +22,8 @@ const USES: [use: string, what: string, examples: string, then: string][] = [
     "Stays, or a stand-in with a shoulder out",
   ],
   ["prone", "Lying on the chest", "Lying leg curl", "Stays, or a stand-in with a shoulder out"],
-  ["jolt", "Running or jumping", "Treadmill, box jump", "Stays, or a stand-in with a shoulder out"],
+  ["jolt", "Running", "Treadmill, sprints", "Stays, or a stand-in with a shoulder out"],
+  ["jump", "Leaving the ground, where a fall is caught with the arms", "Box jump, jumping lunge", "A stand-in"],
   [
     "pad",
     "A push with the upper arm, without grip",
@@ -86,9 +87,12 @@ ${USES.map(([use, what, examples, then]) => `          <tr><th scope="row"><b>${
       one that is easier on the arm in the cast. Whoever set your cast knows what your injury allows, so the page also prints as a list to go through together.</p>
       <h2>Where the weights come from</h2>
       <p>From your own log, always. A dumbbell keeps its weight. A stack that both arms shared is cut in half and rounded down to the next plate. A stand-in takes the weight and reps from the last time you did that
-      exercise, and those you have done before are chosen first. When a dumbbell stands in for a barbell you press, row or curl, and your log has no weight for it, the plan starts at a third of the barbell.
+      exercise, and those you have done before are chosen first. If that was for fewer than 8 reps, the weight comes down to what it is worth for 8, or for the 10 slow ones of a mirror set (Epley formula). When a dumbbell stands in for a barbell you press, row or curl, and your log has no weight for it, the plan starts at a third of the barbell.
       That is on the light side: in studies of the <a href="https://pubmed.ncbi.nlm.nih.gov/21225489/">bench press</a> and the <a href="https://pubmed.ncbi.nlm.nih.gov/23096062/">shoulder press</a>, lifters managed 83 and 93% of their barbell weight with two dumbbells, so more than 40% in each
-      hand. For everything else the weight stays empty and the note says to start light, with sets of 8 to 12 to find it. Once you train with the new routines, the weights of
+      hand.</p>
+      <p>Many people log what both arms lift together, on machines with two sides and with pairs of dumbbells. I compared such weights with the best barbell lift for the same muscles in 68 logs that lifters have put on GitHub. They fall in two groups: one arm, mostly 30 to 55% of the
+      barbell, and both arms, from 70% up. So above 65%, or above what one hand can hold, one arm gets half. The page says when it has done that, and one press puts the weight back if it was for one arm.</p>
+      <p>For everything else the weight stays empty and the note says to start light, with sets of 8 to 12 to find it. Once you train with the new routines, the weights of
       your last one-arm workout take over.</p>
       <h2>Mirror sets</h2>
       <p>When one arm trains, the other gains strength too. Physiologists call it cross-education, and have measured it for more than a century. In a cast it works as a brake on what would be lost. A

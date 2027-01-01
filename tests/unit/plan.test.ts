@@ -30,7 +30,8 @@ describe("one workout, for one arm", () => {
   });
   it("replaces a barbell lift with one the lifter has done, at the weight and reps in their log", () => {
     const old = workout(60, "Push", lift("Iso-Lateral Chest Press (Machine)", 3, 35, 9));
-    const [bench] = one(workout(1, "Push", lift("Bench Press (Barbell)", 4, 80, 5)), "hand", known(old));
+    const now = workout(1, "Push", lift("Bench Press (Barbell)", 4, 80, 5));
+    const [bench] = one(now, "hand", known(now, old));
     expect(bench).toMatchObject({
       title: "Iso-Lateral Chest Press (Machine)",
       instead: "Bench Press (Barbell)",
@@ -115,6 +116,58 @@ describe("one workout, for one arm", () => {
     const held = rewrite(calf, { zone: "hand", choices: { [calf.lifts[0]!.id]: "good" } }, known())[0];
     expect(held).toMatchObject({ fate: "good", arm: "holds" });
     expect(choose("waits")).toMatchObject({ fate: "waits" });
+  });
+});
+
+describe("a weight for one arm", () => {
+  const bench = workout(20, "Bars", lift("Bench Press (Barbell)", 3, 85, 8), lift("Bicep Curl (Barbell)", 3, 45, 8));
+  const first = (title: string, kg: number, reps = 8, k = known(bench), choices = {}) => {
+    const w = workout(1, "Day", lift(title, 3, kg, reps));
+    return rewrite(w, { zone: "hand", choices }, { ...k, history: [w, ...k.history] })[0]!;
+  };
+  it("is half of a machine with two sides, logged for both", () => {
+    expect(first("Iso-Lateral Chest Press (Machine)", 140)).toMatchObject({
+      weight: "half",
+      pair: 140,
+      sets: [{ kg: 70 }, {}, {}],
+    });
+    expect(first("Iso-Lateral Chest Press (Machine)", 140, 8, known()).sets[0]!.kg).toBe(70);
+    const each = first("Iso-Lateral Chest Press (Machine)", 40);
+    expect(each).toMatchObject({ weight: "same", sets: [{ kg: 40 }, {}, {}] });
+    expect(each.pair).toBeUndefined();
+  });
+  it("is half of two dumbbells logged together, and all of one", () => {
+    expect(first("Bicep Curl (Dumbbell)", 34)).toMatchObject({ pair: 34, sets: [{ kg: 15 }, {}, {}] });
+    expect(first("Bicep Curl (Dumbbell)", 18)).toMatchObject({ weight: "same", sets: [{ kg: 18 }, {}, {}] });
+    expect(first("Incline Bench Press (Dumbbell)", 76, 8, known())).toMatchObject({
+      pair: 76,
+      sets: [{ kg: 37.5 }, {}, {}],
+    });
+    expect(first("Romanian Deadlift (Dumbbell)", 80)).toMatchObject({
+      arm: "holds",
+      pair: 80,
+      sets: [{ kg: 40 }, {}, {}],
+    });
+  });
+  it("is the logged one when the exercise takes one arm, when it is light, or when the lifter says so", () => {
+    expect(first("Single Arm Cable Row", 60).weight).toBe("same");
+    expect(first("Concentration Curl", 30).weight).toBe("same");
+    expect(first("Goblet Squat", 60).weight).toBe("same");
+    const light = known(workout(20, "Bars", lift("Bicep Curl (Barbell)", 3, 10, 8)));
+    expect(first("Bicep Curl (Dumbbell)", 9, 8, light).weight).toBe("same");
+    const press = "Iso-Lateral Chest Press (Machine)";
+    expect(first(press, 140, 8, known(bench), { [id(press)]: "each" })).toMatchObject({
+      weight: "same",
+      sets: [{ kg: 140 }, {}, {}],
+    });
+  });
+  it("gets lighter for a stand-in that was only done for a few heavy reps", () => {
+    const old = workout(60, "Push", lift("Iso-Lateral Chest Press (Machine)", 3, 140, 3));
+    const w = workout(1, "Push", lift("Bench Press (Barbell)", 3, 85, 5));
+    const [l] = rewrite(w, { zone: "hand" }, known(w, old));
+    expect(l).toMatchObject({ weight: "own", halved: true, eased: true, pair: 140, seen: { kg: 140, reps: 3 } });
+    // 70 kg for three is worth about 60 for eight.
+    expect(l!.sets).toEqual(Array.from({ length: 3 }, () => set(60, 8)));
   });
 });
 
@@ -204,6 +257,13 @@ describe("the sets for the arm in the cast", () => {
     const { days } = make([...everyWeek(legs, 1), curls], "hand");
     const added = days[0]!.lifts.find((l) => l.title === "Seated Palms Up Wrist Curl");
     expect(added).toMatchObject({ added: true, weight: "own", sets: [{ kg: 12, reps: 10 }, {}, {}] });
+  });
+  it("never ask for ten slow reps with a weight that was done for five", () => {
+    const heavy = workout(40, "Old", lift("Bicep Curl (Dumbbell)", 3, 44, 5));
+    const { days } = make([...everyWeek(legs, 1), heavy], "elbow");
+    const curl = days[0]!.lifts.find((l) => l.title === "Bicep Curl (Dumbbell)")!;
+    expect(curl).toMatchObject({ added: true, halved: true, eased: true, pair: 44 });
+    expect(curl.sets).toEqual(Array.from({ length: 3 }, () => set(17.5, 10)));
   });
 });
 

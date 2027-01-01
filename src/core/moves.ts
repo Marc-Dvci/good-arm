@@ -8,10 +8,10 @@ export const other = (side: Side): Side => (side === "left" ? "right" : "left");
 /**
  * What an exercise asks of the arms.
  * none: nothing, or a handle to steady yourself. reach: no load on the arms, but they go behind the head, overhead or out in front. trap: pads on the shoulders. pad: a push with the upper arm, without grip.
- * prone: lying on the chest. jolt: running or jumping. one: each arm has its own weight.
+ * prone: lying on the chest. jolt: running. jump: leaving the ground, where a fall is caught with the arms. one: each arm has its own weight.
  * split: both arms share one stack or band. hold: legs work while the hands hold dumbbells. both: two working arms.
  */
-export type Use = "none" | "reach" | "trap" | "pad" | "prone" | "jolt" | "one" | "split" | "hold" | "both";
+export type Use = "none" | "reach" | "trap" | "pad" | "prone" | "jolt" | "jump" | "one" | "split" | "hold" | "both";
 /** What happens to a set: it stays as it is, the good arm does it, another exercise stands in, or it waits for both arms. */
 export type Fate = "stays" | "good" | "swap" | "waits";
 
@@ -22,6 +22,7 @@ const FATES: Record<Use, Record<Zone, Exclude<Fate, "waits">>> = {
   pad: { hand: "stays", elbow: "good", shoulder: "good" },
   prone: { hand: "stays", elbow: "stays", shoulder: "swap" },
   jolt: { hand: "stays", elbow: "stays", shoulder: "swap" },
+  jump: { hand: "swap", elbow: "swap", shoulder: "swap" },
   one: { hand: "good", elbow: "good", shoulder: "good" },
   split: { hand: "good", elbow: "good", shoulder: "good" },
   hold: { hand: "good", elbow: "good", shoulder: "good" },
@@ -73,12 +74,18 @@ const BY_MUSCLE: Record<string, Family> = {
 };
 const LEGS_OR_TRUNK = new Set<Family>(["squat", "leg_curl", "thrust", "calf", "hinge", "abs", "glute", "cardio"]);
 
+/** One arm, or two hands on one weight, as lifters write it in English, French, Spanish, Portuguese, Italian and German. */
+const ONE_ARM =
+  /\b(single|one)[ -]arm|unilat[eé]r|\b(un|un seul|1) bras|une main|\bun(a|) (solo |)(brazo|braccio)|una mano|\bum (só |)braço|uma mão|einarmig/i;
+const BOTH_HANDS =
+  /pull ?-?over|skull|overhead (triceps )?extension|lying triceps|close grip|two.?hand|barre au front|(deux|2) mains|press francés|rompecr[aá]neos|dos manos|franc[eê]s|testa\b|duas mãos|due mani|french press|stirndrücken|überzüge|beidhändig/i;
+
 /** A first guess for an exercise that the lifter made, which they can change on the page. */
 export function guess(t: Template): Move {
   const family = BY_MUSCLE[t.primary_muscle_group ?? ""] ?? "wait";
   const below = LEGS_OR_TRUNK.has(family);
-  const bothHands = /pullover|skull|overhead (triceps )?extension|lying triceps|close grip|two.?hand/i.test(t.title);
-  const single = /\b(single|one)[ -]arm\b|unilateral/i.test(t.title);
+  const bothHands = BOTH_HANDS.test(t.title);
+  const single = ONE_ARM.test(t.title);
   const use: Use =
     t.equipment === "barbell"
       ? single
@@ -98,7 +105,9 @@ export function guess(t: Template): Move {
               : "split"
           : below
             ? "none"
-            : "both";
+            : single
+              ? "one"
+              : "both";
   return { title: t.title, use, family, guess: true };
 }
 
@@ -108,6 +117,13 @@ export function moveOf(id: string, title: string, custom: Record<string, Templat
   if (known) return { title: known[0], use: known[1], family: known[2] };
   return guess(custom[id] ?? { id, title });
 }
+
+/** Exercises that one arm does by itself, so their logged weight is for one arm. */
+const BY_ITSELF =
+  /concentration|kickback|cross body|pinwheel|landmine|meadows|suitcase|side (bend|plank)|^dumbbell row$/i;
+export const byItself = (title: string): boolean => ONE_ARM.test(title) || BY_ITSELF.test(title);
+/** Two sides that move apart, and are nearly always logged together. */
+export const isoLateral = (title: string): boolean => /iso-?lateral/i.test(title);
 
 /** Done on a machine or a cable, as far as its name tells. */
 export const needsMachine = (title: string): boolean => /machine|cable|smith|pulldown|pushdown/i.test(title);

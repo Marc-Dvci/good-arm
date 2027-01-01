@@ -23,6 +23,7 @@ describe("what each exercise asks of the arms", () => {
     ["Lying Leg Curl (Machine)", ["stays", "stays", "swap"]],
     ["Lateral Raise (Machine)", ["stays", "good", "good"]],
     ["Running", ["stays", "stays", "swap"]],
+    ["Box Jump", ["swap", "swap", "swap"]],
     ["Plank", ["swap", "swap", "swap"]],
     ["Push Up", ["swap", "swap", "swap"]],
   ])("%s with a wrist, an elbow or a shoulder out: %j", (title, expected) => expect(fates(title)).toEqual(expected));
@@ -31,7 +32,10 @@ describe("what each exercise asks of the arms", () => {
     const moves = Object.values(table.moves);
     expect(moves.length).toBe(452);
     for (const [title, use, family] of moves as [string, string, string][]) {
-      expect(["none", "reach", "trap", "pad", "prone", "jolt", "one", "split", "hold", "both"], title).toContain(use);
+      expect(
+        ["none", "reach", "trap", "pad", "prone", "jolt", "jump", "one", "split", "hold", "both"],
+        title,
+      ).toContain(use);
       expect(Object.keys(table.standIns), title).toContain(family);
     }
   });
@@ -51,6 +55,10 @@ describe("what each exercise asks of the arms", () => {
           `${family} with a ${zone} out`,
         ).toBe(true);
     }
+  });
+  it("never sends someone with an arm out to a jump", () => {
+    for (const ids of Object.values(table.standIns))
+      for (const one of ids) expect(["jump", "jolt"], titleOf(one)).not.toContain(moveOf(one, "").use);
   });
   it("always has an exercise for the muscles in the cast", () => {
     for (const zone of ZONES)
@@ -73,6 +81,14 @@ describe("an exercise that the lifter made", () => {
     ["Unilateral pulley", "machine", "lats", "one", "pulldown"],
     ["Old leg press", "machine", "quadriceps", "none", "squat"],
     ["Bench dips on rings", "none", "triceps", "both", "triceps"],
+    ["Single Arm Row", "other", "upper_back", "one", "row"],
+    ["Rowing à un bras", "other", "upper_back", "one", "row"],
+    ["Remo con un brazo", "none", "upper_back", "one", "row"],
+    ["Remada com um braço", "machine", "upper_back", "one", "row"],
+    ["Rematore con un braccio", "other", "upper_back", "one", "row"],
+    ["Einarmiges Rudern", "machine", "upper_back", "one", "row"],
+    ["Barre au front", "dumbbell", "triceps", "both", "triceps"],
+    ["Überzüge", "dumbbell", "chest", "both", "press"],
     ["Frog crunch", "none", "abdominals", "none", "abs"],
     ["Something", "other", "other", "both", "wait"],
   ])("%s (%s, %s) is %s, %s", (title, equipment, muscle, use, family) =>
