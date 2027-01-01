@@ -43,7 +43,7 @@ describe("a routine for Hevy", () => {
       (e) => e.pinned_notes?.[0]?.content,
     );
     expect(notes).toEqual([
-      "Right arm only. Stands in for Bench Press (Barbell). Start light.",
+      "Right arm only. Stands in for Bench Press (Barbell). The weight is a first guess, about a third of your barbell. Adjust it.",
       "Right arm only.",
       undefined,
       "Right arm only. Half of your usual weight. Mirror set for your left elbow: 3 to 4 seconds on the way down.",
@@ -74,7 +74,7 @@ describe("the words on the page", () => {
       "right arm",
     ]);
     expect(lifts.map(source)).toEqual([
-      "not in your log yet, start light",
+      "about a third of your barbell weight",
       "your usual weight",
       "",
       "",
@@ -98,7 +98,9 @@ describe("the words on the page", () => {
     expect(step("kg")).toBe(2.5);
   });
   it("open on the sets that still stand", () => {
-    expect(headline(61, 69)).toBe("61 of 69 weekly sets still stand.");
-    expect(headline(69, 69)).toBe("All 69 weekly sets still stand.");
+    const week = { stays: 16, good: 20, swap: 33, waits: 0, total: 69, mirror: 17 };
+    expect(headline(week)).toBe("You keep all 69 weekly sets, 33 with another exercise.");
+    expect(headline({ ...week, swap: 25, waits: 8 })).toBe("You keep 61 of 69 weekly sets, 25 with another exercise.");
+    expect(headline({ ...week, good: 53, swap: 0 })).toBe("You keep all 69 weekly sets.");
   });
 });

@@ -45,10 +45,31 @@ describe("one workout, for one arm", () => {
     const [bench] = one(workout(1, "Push", lift("Bench Press (Barbell)")), "hand", known(old));
     expect(bench).toMatchObject({ title: "Chest Press (Machine)", weight: "own", sets: [{ kg: 35 }, {}, {}] });
   });
-  it("never makes up a weight: without one in the log it stays empty", () => {
-    const [bench] = one(workout(1, "Push", lift("Bench Press (Barbell)", 3, 80, 5)));
-    expect(bench).toMatchObject({ title: "Bench Press (Dumbbell)", weight: "open" });
-    expect(bench!.sets).toEqual(Array.from({ length: 3 }, () => set(null, 5)));
+  it("starts a dumbbell at a third of the barbell it stands in for, with reps to find its weight", () => {
+    const [bench] = one(workout(1, "Push", lift("Bench Press (Barbell)", 3, 80, 3)));
+    expect(bench).toMatchObject({ title: "Bench Press (Dumbbell)", weight: "third" });
+    expect(bench!.sets).toEqual(Array.from({ length: 3 }, () => set(22.5, 8)));
+    const [eight] = one(workout(1, "Push", lift("Bench Press (Barbell)", 3, 80, 8)));
+    expect(eight!.sets[0]).toMatchObject({ kg: 25, reps: 8 });
+  });
+  it("leaves every other weight empty when the log has none", () => {
+    const gym = known(workout(9, "Pull", lift("Lat Pulldown (Cable)")));
+    const list = one(
+      workout(
+        1,
+        "Mix",
+        lift("Squat (Barbell)", 1, 210, 1),
+        lift("Push Up", 3, null, 20),
+        lift("Plank", 1, null, null!),
+      ),
+      "hand",
+      gym,
+    );
+    expect(list.map((l) => [l.weight, l.sets[0]!.kg, l.sets[0]!.reps])).toEqual([
+      ["open", null, 8],
+      ["open", null, 12],
+      ["open", null, 10],
+    ]);
   });
   it("gives two barbell lifts two different stand-ins, and none that the workout has already", () => {
     const w = workout(
@@ -161,7 +182,10 @@ describe("the sets for the arm in the cast", () => {
     ]);
   });
   it("are added until each muscle gets three sessions a week, and no more", () => {
-    const five = [1, 2, 3, 4, 5].flatMap((d) => everyWeek((ago) => ({ ...legs(ago), title: `Day ${d}` }), d));
+    const machines = ["Leg Extension", "Leg Press", "Lying Leg Curl", "Standing Calf Raise", "Crunch"];
+    const five = machines.flatMap((m, d) =>
+      everyWeek((ago) => workout(ago, `Day ${d}`, lift(`${m} (Machine)`)), d + 1),
+    );
     const { days, tally } = make(five, "hand");
     const added = days.map((d) => d.lifts.filter((l) => l.added).length);
     expect(added.reduce((a, b) => a + b, 0)).toBe(6);

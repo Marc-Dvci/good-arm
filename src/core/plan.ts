@@ -1,4 +1,15 @@
-import { DAY, isOurs, latestBest, working, type Best, type DayOf, type Weeks, type Workout, type WorkSet } from "./log";
+import {
+  DAY,
+  isOurs,
+  latestBest,
+  working,
+  type Best,
+  type DayOf,
+  type Lift,
+  type Weeks,
+  type Workout,
+  type WorkSet,
+} from "./log";
 import {
   fateOf,
   moveOf,
@@ -28,8 +39,8 @@ export interface Known {
   step: number;
 }
 
-/** Where the weight of a set comes from. `open`: nothing in the log says it, so it is left empty. */
-export type WeightFrom = "same" | "half" | "own" | "open" | "none";
+/** Where the weight of a set comes from. `third`: of the barbell it stands in for, to start with. `open`: nothing in the log says it, so it is left empty. */
+export type WeightFrom = "same" | "half" | "own" | "third" | "open" | "none";
 export interface Planned {
   id: string;
   title: string;
@@ -149,6 +160,7 @@ export function rewrite(workout: Workout, { zone, choices = {} }: Injury, known:
     taken.add(id);
     const stand = moveOf(id, titleOf(id));
     const found = own(id, known);
+    const start = found ? undefined : third(lift, move.family, stand, known.step);
     return {
       ...base,
       id,
@@ -156,16 +168,35 @@ export function rewrite(workout: Workout, { zone, choices = {} }: Injury, known:
       fate: "swap",
       instead: lift.title,
       arm: fateOf(stand.use, zone) === "stays" ? "free" : armFor(stand.use),
-      weight: found ? "own" : "open",
+      weight: found ? "own" : start ? "third" : "open",
       ...(found ? { seen: found.seen } : {}),
       // The reps come from the same logged set as the weight: five heavy ones are not fourteen.
       sets: working(lift.sets).map((s) => ({
         type: "normal",
-        kg: found?.kg ?? null,
-        reps: found?.seen.reps || (s.reps ?? 10),
+        kg: found?.kg ?? start ?? null,
+        reps: found?.seen.reps || firstReps(s.reps),
       })),
     };
   });
+}
+
+/** Reps to find a first weight with. A single or a set of 20 says nothing about another exercise. */
+const firstReps = (reps: number | null): number => Math.min(12, Math.max(8, reps || 10));
+
+/** Lifts for which a dumbbell does in one hand what a barbell does in two. */
+const SHARED = new Set<Family>(["press", "overhead", "row", "curl"]);
+/**
+ * A first weight for one dumbbell, from the barbell it stands in for. In two studies each dumbbell of a pair came to between 41 and 52% of the
+ * barbell. A third is on the light side, because one arm alone is less steady. A heavy triple first becomes what it is worth for the longer set (Epley).
+ */
+function third(lift: Lift, family: Family, stand: Move, step: number): number | undefined {
+  const worth = ({ kg, reps }: WorkSet) =>
+    ((kg ?? 0) * (1 + Math.min(reps || 10, firstReps(reps)) / 30)) / (1 + firstReps(reps) / 30);
+  const top = Math.max(0, ...working(lift.sets).map(worth));
+  const fits =
+    SHARED.has(family) && /barbell|smith/i.test(lift.title) && /dumbbell/i.test(stand.title) && stand.use === "one";
+  const kg = Math.floor(top / 3 / step + 1e-9) * step;
+  return fits && kg > 0 ? kg : undefined;
 }
 
 const familyOf = (p: Planned, known: Known): Family => moveOf(p.id, p.title, known.custom).family;
@@ -186,7 +217,8 @@ export function plan(days: DayOf[], weeks: number, injury: Injury, known: Known)
       const there = day.lifts.filter((l) => (l.fate === "good" || l.fate === "swap") && familyOf(l, known) === family);
       for (const l of there) l.mirror = true;
       if (there.length > 0) sessions += day.times / weeks;
-      else without.push(day);
+      // Nobody takes dumbbells along on a run.
+      else if (day.lifts.some((l) => familyOf(l, known) !== "cardio")) without.push(day);
     }
     for (const day of without) {
       if (sessions >= SESSIONS - 0.25) break;

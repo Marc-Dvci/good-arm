@@ -2,14 +2,12 @@ import { useState } from "react";
 import { FOLDER, routineTitle, toBody } from "../core/save";
 import type { PlannedDay } from "../core/plan";
 import * as hevy from "../hevy/client";
+import { MOST } from "./Days";
 import type { Settings } from "./settings";
 import { day, holds, many, noteFor, ZONES } from "./words";
 import { time } from "./settings";
 
 type State = { at: "idle" | "preview" | "saving" } | { at: "done" } | { at: "failed"; saved: number; full: boolean };
-
-/** Days that are ticked from the start. */
-const MOST = 6;
 
 interface Props {
   days: PlannedDay[];
@@ -73,6 +71,12 @@ export function Save({ days, settings, connected }: Props) {
         <button className="soft" onClick={() => print()}>
           Print it for your physio
         </button>
+        {!connected && (
+          <p className="quiet asks">
+            Good Arm reads your workouts and routines, and adds new routines only when you press Save. Your log stays in
+            this browser.
+          </p>
+        )}
       </div>
     );
   if (state.at === "done")

@@ -150,7 +150,16 @@ button {
 .actions {
   display: flex;
   flex-wrap: wrap;
+  align-items: center;
   gap: var(--space-3);
+}
+.asks {
+  flex: 0 0 100%;
+  font-size: var(--text-small);
+}
+.more {
+  justify-self: start;
+  margin-top: var(--space-6);
 }
 
 header,

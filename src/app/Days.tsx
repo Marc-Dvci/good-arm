@@ -12,33 +12,48 @@ interface Props {
   onChoose: (id: string, choice: Choice | undefined) => void;
 }
 
+/** Workouts that are shown, and ticked to be saved, from the start. */
+export const MOST = 6;
+
 /** Every usual workout, exercise by exercise, with what one arm does instead. */
 export function Days({ days, settings, unit, custom, onChoose }: Props) {
   const [open, setOpen] = useState<string>();
-  return days.map((d) => (
-    <section key={d.key} className="day" aria-label={d.title}>
-      <h3>
-        {d.title} <small>{d.times === 1 ? "once" : many(d.times, "time")} in four weeks</small>
-      </h3>
-      <ul>
-        {d.lifts.map((l, i) => {
-          const key = `${d.key} ${i}`;
-          return (
-            <Row
-              key={key}
-              lift={l}
-              settings={settings}
-              unit={unit}
-              custom={custom}
-              open={open === key}
-              onOpen={() => setOpen(open === key ? undefined : key)}
-              onChoose={onChoose}
-            />
-          );
-        })}
-      </ul>
-    </section>
-  ));
+  const [all, setAll] = useState(false);
+  const shown = all ? days : days.slice(0, MOST);
+  const rest = days.length - shown.length;
+  return (
+    <>
+      {shown.map((d) => (
+        <section key={d.key} className="day" aria-label={d.title}>
+          <h3>
+            {d.title} <small>{d.times === 1 ? "once" : many(d.times, "time")} in four weeks</small>
+          </h3>
+          <ul>
+            {d.lifts.map((l, i) => {
+              const key = `${d.key} ${i}`;
+              return (
+                <Row
+                  key={key}
+                  lift={l}
+                  settings={settings}
+                  unit={unit}
+                  custom={custom}
+                  open={open === key}
+                  onOpen={() => setOpen(open === key ? undefined : key)}
+                  onChoose={onChoose}
+                />
+              );
+            })}
+          </ul>
+        </section>
+      ))}
+      {rest > 0 && (
+        <button className="soft more" onClick={() => setAll(true)}>
+          Show {many(rest, "more workout")}, {rest === 1 ? "which you did" : "the ones you did"} less often
+        </button>
+      )}
+    </>
+  );
 }
 
 interface RowProps extends Omit<Props, "days"> {

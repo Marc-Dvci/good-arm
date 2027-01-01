@@ -1,6 +1,6 @@
 import { DAY, type Best } from "../core/log";
 import { other, type Side, type Zone } from "../core/moves";
-import type { Planned } from "../core/plan";
+import type { Count, Planned } from "../core/plan";
 
 export const KG_PER_LB = 0.45359237;
 export type Unit = "kg" | "lbs";
@@ -56,6 +56,7 @@ export function source(l: Planned): string {
   if (l.fate === "waits") return "";
   if (l.weight === "half") return "half of your usual weight";
   if (l.weight === "own" && l.seen) return seen(l.seen);
+  if (l.weight === "third") return "about a third of your barbell weight";
   if (l.weight === "open") return "not in your log yet, start light";
   return l.weight === "same" && l.fate === "good" ? "your usual weight" : "";
 }
@@ -88,10 +89,16 @@ export function noteFor(l: Planned, out: Out): string {
   if (l.arm === "works") text.push(`${Arm} arm only.`);
   if (l.instead) text.push(`Stands in for ${l.instead}.`);
   if (l.weight === "half") text.push("Half of your usual weight.");
+  if (l.weight === "third") text.push("The weight is a first guess, about a third of your barbell. Adjust it.");
   if (l.weight === "open") text.push("Start light.");
   if (l.mirror) text.push(`Mirror set for your ${out.side} ${ZONES[out.zone]}: 3 to 4 seconds on the way down.`);
   return text.join(" ");
 }
 
-export const headline = (kept: number, total: number): string =>
-  kept === total ? `All ${total} weekly sets still stand.` : `${kept} of ${total} weekly sets still stand.`;
+/** How much of the week is left, and how much of that is another exercise now. */
+export function headline({ total, waits, swap }: Count): string {
+  const kept = total - waits;
+  const keep =
+    waits > 0 ? `You keep ${kept} of ${many(total, "weekly set")}` : `You keep all ${many(total, "weekly set")}`;
+  return swap > 0 ? `${keep}, ${swap} with another exercise.` : `${keep}.`;
+}

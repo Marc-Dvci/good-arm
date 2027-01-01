@@ -4,7 +4,7 @@
 [![licence: MIT](https://img.shields.io/badge/licence-MIT-16202b)](LICENSE)
 [![open the app](https://img.shields.io/badge/open-good--arm.pages.dev-1b3f9e)](https://good-arm.pages.dev)
 
-[![A plaster cast with felt-tip writing: my left wrist is in a cast until 28 January, all 69 weekly sets still stand, and one tally stroke for each set](docs/images/cast.png)](https://good-arm.pages.dev)
+[![A plaster cast with felt-tip writing: my left wrist is in a cast until 29 January, you keep all 69 weekly sets, 33 with another exercise, and one tally stroke for each set](docs/images/cast.png)](https://good-arm.pages.dev)
 
 **Good Arm rewrites your Hevy training for the weeks with one arm in a cast or a sling, and adds the sets that help the other arm keep its strength.**
 
@@ -25,7 +25,7 @@ hands, with weights from your own log. You read the new routines, press Save, an
 |---|---|
 | Knows its people | It starts where they are: a cast, a date, and a week of training they don't want to lose. It prints as a list to go through with a physio |
 | Speaks their language | Sets, stand-ins, the good arm. The notes in Hevy say "Right arm only. Half of your usual weight." |
-| Uses the numbers they care about | Weekly sets that still stand, one-arm weights from their own log, workouts until the cast comes off, and the weights that wait for both arms ([`src/core/plan.ts`](src/core/plan.ts)) |
+| Uses the numbers they care about | Weekly sets they keep, and how many change, one-arm weights from their own log, workouts until the cast comes off, and the weights that wait for both arms ([`src/core/plan.ts`](src/core/plan.ts)) |
 | Fit with Hevy | It reads what you did, and gives back routines with notes. Your own routines are never changed ([`src/core/save.ts`](src/core/save.ts)) |
 
 You don't need a cast to try it. Open [good-arm.pages.dev](https://good-arm.pages.dev), press **Connect Hevy**, and see your own week with one arm out. Then change the wrist for a shoulder. The page also opens on an example,
@@ -34,10 +34,11 @@ without an account.
 ## How it works
 
 1. The server signs you in with Hevy and passes your requests on. It stores nothing: the sign-in lives in an encrypted cookie in your browser, and so do your workouts and your injury.
-2. The plan starts from the last four weeks of normal training, up to your latest usual workout. Weeks of rest after the injury don't count ([`src/core/log.ts`](src/core/log.ts)).
+2. The plan starts from the last four weeks of normal training, up to your latest usual workout. Weeks of rest after the injury don't count. Workouts are told apart by their exercises, so it works for someone who leaves every one of them
+   named "Evening workout", and for a programme that names each one after its week ([`src/core/log.ts`](src/core/log.ts)).
 3. A table says what each of Hevy's 452 built-in exercises asks of the arms: nothing, a weight for each arm, one stack for both, two working hands ([`data/exercises.json`](data/exercises.json)). With the injury, that
    gives the answer. Exercises that you made yourself are sorted by equipment and muscle, and marked as a guess that you can change.
-4. A stand-in trains the same muscles, isn't in that workout yet, and is one you have done before if there is one. Its weight and reps come from the last time you did it. If your log has none, the weight stays empty. Another
+4. A stand-in trains the same muscles, isn't in that workout yet, and is one you have done before if there is one. Its weight and reps come from the last time you did it. If your log has none, a dumbbell starts at a third of the barbell it replaces, and any other weight stays empty. Another
    stand-in is one press away, and once you train with one arm, those weights take over.
 5. Mirror sets train the muscles that rest in the cast, on the other side, about three times a week as in the studies. Good Arm marks the ones you already do and adds the rest.
 6. You read the plan, choose the days and press Save. A later change updates the same routines.
@@ -72,9 +73,9 @@ npm start              # http://localhost:8787
 
 | Kind | Tests | What they cover |
 |---|---|---|
-| Unit | 81 | The table, the four weeks, the plan for one arm, the mirror sets, the weights, the routine for Hevy, the words. For any workout and any injury, nothing is asked of the arm that is out |
+| Unit | 87 | The table, the four weeks, the different workouts in them, the plan for one arm, the mirror sets, the weights, the routine for Hevy, the words. For any workout and any injury, nothing is asked of the arm that is out |
 | Integration | 24 | Sign-in, the encrypted session, the short list of Hevy calls the server passes on |
-| Browser | 27 | The built page at five sizes, saving and saving again, answers lost on the way, Hevy's limit of four routines, a ten-year history, axe-core accessibility rules |
+| Browser | 28 | The built page at five sizes, saving and saving again, answers lost on the way, Hevy's limit of four routines, a ten-year history, axe-core accessibility rules |
 
 `npm test` runs the first two in a new random order, with the coverage of `src/core`. `npm run test:e2e` runs the third.
 

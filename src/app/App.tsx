@@ -54,7 +54,7 @@ export function App() {
   );
 
   const reads = log.progress !== undefined;
-  const { total, waits } = made.tally;
+  const { total } = made.tally;
   const ends = time(until);
   const left = Math.max(0, Math.ceil((ends - now) / 86_400_000));
   const arm = other(side);
@@ -86,7 +86,7 @@ export function App() {
                 <Sentence settings={settings} onChange={change} />
                 <h1 aria-live="polite">
                   {total > 0
-                    ? headline(total - waits, total)
+                    ? headline(made.tally)
                     : reads
                       ? `Reading your workouts, ${Math.round((log.progress ?? 0) * 100)}%`
                       : "No workouts yet to rewrite."}
@@ -144,6 +144,7 @@ export function App() {
       <footer>
         <a href="/method.html">Method</a>
         <a href="/privacy.html">Privacy</a>
+        <a href="https://github.com/Marc-Dvci/good-arm">Source code</a>
         <span>An independent companion for Hevy.</span>
       </footer>
     </>

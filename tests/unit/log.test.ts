@@ -58,6 +58,59 @@ describe("the last four weeks", () => {
   });
 });
 
+describe("the days of a week", () => {
+  const push = (ago: number, title: string) =>
+    workout(ago, title, lift("Bench Press (Barbell)"), lift("Overhead Press (Barbell)"), lift("Triceps Pushdown"));
+  const pull = (ago: number, title: string) =>
+    workout(ago, title, lift("Deadlift (Barbell)"), lift("Pull Up"), lift("Bicep Curl (Barbell)"));
+  const legs = (ago: number, title: string) =>
+    workout(ago, title, lift("Squat (Barbell)"), lift("Leg Press (Machine)"), lift("Lying Leg Curl (Machine)"));
+  const days = (...all: Parameters<typeof lastWeeks>[0]) => daysOf(lastWeeks(all, NOW));
+
+  it("are told apart by their exercises when Hevy gave them all the same name", () => {
+    const title = "Evening workout";
+    const week = [0, 1, 2, 3].flatMap((w) => [push(1 + 7 * w, title), pull(3 + 7 * w, title), legs(5 + 7 * w, title)]);
+    expect(days(...week).map((d) => [d.title, d.times])).toEqual([
+      ["Evening workout: Bench Press", 4],
+      ["Evening workout: Deadlift", 4],
+      ["Evening workout: Squat", 4],
+    ]);
+  });
+  it("are put together when a programme gives each workout its own name", () => {
+    const week = [0, 1, 2, 3].flatMap((w) => [
+      push(1 + 7 * w, `Week ${9 - w} Day 2`),
+      legs(3 + 7 * w, `Week ${9 - w} Day 1`),
+    ]);
+    expect(days(...week).map((d) => [d.title, d.times])).toEqual([
+      ["Week 9 Day 2", 4],
+      ["Week 9 Day 1", 4],
+    ]);
+  });
+  it("stay the same day when a few exercises change", () => {
+    const other = {
+      ...push(8, "Push"),
+      lifts: [lift("Bench Press (Barbell)"), lift("Triceps Pushdown"), lift("Push Up")],
+    };
+    expect(days(push(1, "Push"), other)).toHaveLength(1);
+    expect(days(push(1, "Push"), { ...other, title: "Chest" })).toHaveLength(2);
+    expect(days({ ...push(1, "Push"), routine: "r" }, { ...other, title: "Chest", routine: "r" })).toHaveLength(1);
+  });
+  it("have names and keys of their own, whatever the log holds", () => {
+    const one = (ago: number, ...names: string[]) => workout(ago, "Gym", ...names.map((n) => lift(n)));
+    const list = days(
+      one(1, "Squat (Barbell)"),
+      one(2, "Squat (Smith Machine)"),
+      one(3, "Squat (Bodyweight)"),
+      one(4, "Pull Up"),
+    );
+    expect(new Set(list.map((d) => d.key)).size).toBe(4);
+  });
+  it("count an exercise once when it comes back later in the workout", () => {
+    const top = workout(1, "Heavy", lift("Squat (Barbell)", 1, 210, 1), lift("Squat (Barbell)", 4, 180, 4));
+    expect(days(top)[0]!.latest.lifts.map((l) => l.sets.length)).toEqual([5]);
+  });
+});
+
 describe("the weight an exercise was last done with", () => {
   it("is the heaviest working set of its latest workout", () => {
     const bench = id("Bench Press (Barbell)");

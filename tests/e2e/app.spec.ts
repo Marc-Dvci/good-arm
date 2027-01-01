@@ -31,7 +31,7 @@ test.describe("the example", () => {
       await page.goto("/");
       await expect(page.getByRole("link", { name: "Connect Hevy", exact: true })).toBeVisible();
       expect((await page.locator(".logo").boundingBox())!.height, "the name stays on one line").toBeLessThan(50);
-      await expect(h1(page)).toHaveText(/^All \d+ weekly sets still stand\.$/);
+      await expect(h1(page)).toHaveText(/^You keep all \d+ weekly sets, \d+ with another exercise\.$/);
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(size.width);
       expect((await page.locator("header").boundingBox())!.height).toBeLessThan(70);
       const tallies = (await page.locator(".tallies").boundingBox())!;
@@ -88,7 +88,9 @@ test.describe("the example", () => {
     await expect(row(page, "Dumbbell Row")).toContainText("your last weight for it, ");
     await expect(row(page, "Lat Pulldown (Cable)")).toContainText("3 × 10, 32.5\u00a0kg");
     await expect(row(page, "Lat Pulldown (Cable)")).toContainText("half of your usual weight");
-    await expect(row(page, "Shoulder Press (Dumbbell)")).toContainText("not in your log yet, start light");
+    await expect(row(page, "Shoulder Press (Dumbbell)")).toContainText("3 × 8, 15\u00a0kg");
+    await expect(row(page, "Shoulder Press (Dumbbell)")).toContainText("about a third of your barbell weight");
+    await expect(row(page, "Single Arm Lat Pulldown")).toContainText("not in your log yet, start light");
     await expect(page.locator(".waiting li").first()).toContainText("107.5\u00a0kg × 6");
   });
 
@@ -100,9 +102,9 @@ test.describe("the example", () => {
     await expect(bench.getByRole("button", { name: "Use a stand-in" })).toHaveAttribute("aria-pressed", "true");
     await bench.getByRole("button", { name: "Leave it out" }).click();
     await expect(row(page, "Bench Press (Barbell)")).toContainText("waits for both arms");
-    await expect(h1(page)).toHaveText(/^\d+ of \d+ weekly sets still stand\.$/);
+    await expect(h1(page)).toHaveText(/^You keep \d+ of \d+ weekly sets/);
     await row(page, "Bench Press (Barbell)").getByRole("button", { name: "Use a stand-in" }).click();
-    await expect(h1(page)).toHaveText(/^All/);
+    await expect(h1(page)).toHaveText(/^You keep all/);
   });
 
   test("offers another stand-in for a gym without the first", async ({ page }) => {
@@ -112,7 +114,7 @@ test.describe("the example", () => {
     await bench.getByRole("button", { name: "Chest Press (Machine)", exact: true }).click();
     await expect(bench.locator(".name b")).toHaveText("Chest Press (Machine)");
     await expect(bench.getByRole("button", { name: "Bench Press (Dumbbell)" })).toBeVisible();
-    await expect(h1(page)).toHaveText(/^All/);
+    await expect(h1(page)).toHaveText(/^You keep all/);
     await bench.getByRole("button", { name: "Use a stand-in" }).click();
     await expect(bench.locator(".name b")).toHaveText("Bench Press (Dumbbell)");
   });
@@ -278,7 +280,7 @@ test.describe("a connected account", () => {
 
   test("rewrites the lifter's own week, and marks what it guessed", async ({ page }) => {
     await connect(page);
-    await expect(h1(page)).toHaveText("All 15 weekly sets still stand.");
+    await expect(h1(page)).toHaveText(/^You keep all 15 weekly sets/);
     await expect(row(page, "My chest thing")).toContainText("3 × 10, 25\u00a0kg");
     await expect(row(page, "My chest thing")).toContainText("my guess");
     await expect(row(page, "Leg Press (Machine)")).toContainText("as it is");
@@ -294,7 +296,7 @@ test.describe("a connected account", () => {
     );
     await page.getByText("Read the notes on the exercises").click();
     await expect(page.locator(".preview details li").first()).toHaveText(
-      "Bench Press (Dumbbell) Push Right arm only. Stands in for Bench Press (Barbell). Start light.",
+      "Bench Press (Dumbbell) Push Right arm only. Stands in for Bench Press (Barbell). The weight is a first guess, about a third of your barbell. Adjust it.",
     );
     expect(writes).toEqual([]);
     await page.getByRole("button", { name: "Save 2 routines" }).click();
@@ -309,7 +311,12 @@ test.describe("a connected account", () => {
     expect(push.notes).toMatch(/^For the weeks with my left wrist in a cast, until \d+ \w+\.$/);
     expect(push.exercises[0]).toMatchObject({
       exercise_template_id: id("Bench Press (Dumbbell)"),
-      pinned_notes: [{ content: "Right arm only. Stands in for Bench Press (Barbell). Start light." }],
+      pinned_notes: [
+        {
+          content:
+            "Right arm only. Stands in for Bench Press (Barbell). The weight is a first guess, about a third of your barbell. Adjust it.",
+        },
+      ],
     });
     expect(push.exercises[1]!.rest_seconds, "the rest time of their own routine").toBe(75);
   });
@@ -336,12 +343,43 @@ test.describe("a connected account", () => {
     expect(routines.map((r) => r.title)).toEqual(["Push", "Push · good arm"]);
   });
 
+  const one = (name: string): Lift[] => [[name, 40, 10]];
   test("ticks the six most frequent days when there are many", async ({ page }) => {
-    const many = Array.from({ length: 9 }, (_, i) => workout(1 + 2 * i, `Day ${i + 1}`, LEGS));
+    const lifts = [
+      "Leg Extension",
+      "Leg Press",
+      "Lying Leg Curl",
+      "Crunch",
+      "Hack Squat",
+      "Hip Abduction",
+      "Hip Adduction",
+    ];
+    const many = ["Seated Leg Curl", "Standing Calf Raise", ...lifts].map((name, i) =>
+      workout(1 + 2 * i, `Day ${i + 1}`, one(`${name} (Machine)`)),
+    );
     await connect(page, { workouts: many });
     await page.getByRole("button", { name: "Save in Hevy" }).click();
     await expect(page.getByRole("button", { name: "Save 6 routines" })).toBeVisible();
     await expect(page.getByLabel("Day 9 · good arm")).not.toBeChecked();
+    await expect(page.locator(".day")).toHaveCount(6);
+    await page.getByRole("button", { name: /^Show 3 more workouts/ }).click();
+    await expect(page.locator(".day")).toHaveCount(9);
+  });
+
+  test("keeps push, pull and legs apart when they all have the name that Hevy gives", async ({ page }) => {
+    const title = "Evening workout 🌙";
+    await connect(page, {
+      workouts: [0, 1].flatMap((w) => [
+        workout(1 + 7 * w, title, one("Bench Press (Barbell)")),
+        workout(3 + 7 * w, title, one("Deadlift (Barbell)")),
+        workout(5 + 7 * w, title, one("Squat (Barbell)")),
+      ]),
+    });
+    await expect(page.locator(".day h3")).toHaveText([
+      /^Evening workout 🌙: Bench Press 2 times/,
+      /^Evening workout 🌙: Deadlift 2 times/,
+      /^Evening workout 🌙: Squat 2 times/,
+    ]);
   });
 
   test("explains Hevy's limit of four routines, and keeps count of what was saved", async ({ page }) => {
@@ -362,7 +400,7 @@ test.describe("a connected account", () => {
     await page.clock.fastForward(60_000);
     await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
     await expect(page.locator(".lead").first()).toContainText("You have done 1 workout with the right arm so far.");
-    await expect(h1(page)).toHaveText("All 15 weekly sets still stand.");
+    await expect(h1(page)).toHaveText(/^You keep all 15 weekly sets/);
   });
 
   test("welcomes an account without workouts, and opens the example", async ({ page }) => {
